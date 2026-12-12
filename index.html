@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radical Peer Pressure: how a flock finds north in radio noise</title>
+<meta name="description" content="An interactive demonstration from a statistical physics course: a bird’s radical-pair compass is blurred by radio noise, and neighbors who copy each other, like spins in an Ising magnet, restore the flock’s heading.">
+<meta name="author" content="Renato III Fernan Bolo, Abraham Joel Gaddi, Miel Gabriel Lagdan, Crisleo John II Martinito, Venessa Joy Urquico, Chariz Vanzuela">
+<meta name="theme-color" content="#070b19">
+<link rel="canonical" href="https://renatoiiibolo.github.io/radical-peer-pressure/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Radical Peer Pressure: how a flock finds north in radio noise">
+<meta property="og:description" content="An interactive demonstration from a statistical physics course: a bird’s radical-pair compass is blurred by radio noise, and neighbors who copy each other, like spins in an Ising magnet, restore the flock’s heading.">
+<meta property="og:url" content="https://renatoiiibolo.github.io/radical-peer-pressure/">
+<meta property="og:image" content="https://renatoiiibolo.github.io/radical-peer-pressure/assets/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A flock of amber birds flying poleward under magnetic field lines, with a plot of flock speed below.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Radical Peer Pressure">
+<meta name="twitter:description" content="How a flock finds north in radio noise: radical-pair compass, Ising flock.">
+<meta name="twitter:image" content="https://renatoiiibolo.github.io/radical-peer-pressure/assets/preview.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="fonts/IBMPlexSans-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="scene">
+<nav class="acts-nav" aria-label="Radical Peer Pressure"><div class="in">
+  <span class="brand">Radical Peer Pressure</span><span class="sp"></span>
+  <a href="#about" class="go" id="openAbout">About</a><a href="#lab" id="openLab" class="go" style="margin-left:16px"><span class="hs">Open the </span>full lab <b>→</b></a>
+</div></nav>
+<div class="wrap sc">
+  <header class="sc-head">
+    <p class="kicker">Radical Peer Pressure · statistical physics of a bird flock</p>
+    <h1>How does a flock find north in radio noise?</h1>
+    <p class="lead">A bird’s compass is a chemical reaction in its eye. Weak radio-frequency noise blurs it. <b>Neighbors fix it.</b> Move the noise slider and watch.</p>
+  </header>
+
+  <div class="sg">
+  <div class="stage sc-stage" id="scStage">
+    <canvas id="scCanvas" aria-label="A flock of birds flying poleward along the curve of the Earth under glowing magnetic field lines. Amber birds fly poleward and cyan birds fly the other way."></canvas>
+    <div class="hud hud-m"><div class="k">Birds heading the right way</div><div class="v" id="scAlign">100%</div></div>
+    <div class="hud legend"><span class="up"><i></i>poleward</span><span class="dn"><i></i>equatorward</span></div>
+    <div class="hud hud-lat"><div>Latitude <b id="scLat">8°N</b> · field dips <b id="scDip">16°</b><br>Field strength <b id="scB">31 µT</b></div></div>
+    <canvas id="scSpeed" aria-label="Live plot of the flock’s speed toward the goal in kilometers per night, with the lone-bird speed dashed and markers where you changed a control"></canvas>
+    <div class="hud hud-r">night <b id="scNight">0</b> · <b id="scKm">0</b> km flown</div>
+    <div class="banner" id="scBanner" role="status"><div class="t" id="scBannerT">Landed</div><div class="s" id="scBannerS"></div></div>
+  </div>
+
+  <section class="coach" id="scCoach" aria-label="Guided first run">
+    <div class="cs" id="scCoachStep">1 of 5</div>
+    <div><p id="scCoachText"></p><div class="dots" id="scDots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div></div>
+    <div class="acts"><div class="opts" id="scCoachOpts"></div><button type="button" class="primary" id="scCoachBtn">Next</button><button type="button" class="skip" id="scCoachSkip">Skip guide</button></div>
+  </section>
+  </div>
+
+  <section class="strip" aria-label="Controls">
+    <div class="ctl"><label for="scStorm">Radio-frequency noise <output id="scStormOut" for="scStorm">0% · quiet</output></label>
+      <small>Radio static scrambles the compass molecule in every bird’s eye.</small>
+      <input type="range" id="scStorm" min="0" max="100" step="1" value="0"></div>
+    <button type="button" class="sw" id="scSocial" role="switch" aria-checked="false"><i></i><span>Birds follow their neighbors<small>Each bird copies the birds around it.</small></span></button>
+    <div class="btns"><button type="button" id="scRestart">Restart flight</button><button type="button" id="scPause">Pause</button></div>
+  </section>
+  <button type="button" class="replay" id="scReplay" hidden>Replay the guide</button>
+
+  <details class="more"><summary>More controls</summary>
+    <div class="rows">
+      <div class="ctl"><label for="scT">Flock restlessness <output id="scTOut">0.44 mean-field T_c</output></label><small>How often a bird ignores its neighbors, as a fraction of the mean-field critical temperature T_c, where mean-field theory says the flock’s order disappears. The simulated flock’s transition sits lower, near 0.63 of that value.</small>
+        <input type="range" id="scT" min="1.5" max="8" step="0.1" value="3.2"></div>
+      <div class="ctl"><label for="scPairs">Photons per receptor cell <output id="scPairsOut">10³</output></label><small>Each reading counts reactions in a group of cells. More counted, less noisy compass (Hiscock et al. 2019 use 10² to 10⁴; their 26° error for the default pair is at 10³).</small>
+        <input type="range" id="scPairs" min="2" max="5" step="0.1" value="3"></div>
+      <div class="ctl"><label for="scSensor">Radical pair</label><small>Which molecule pair the eye uses. They differ by 1000 in how much the yield changes with angle.</small>
+        <select id="scSensor"><option value="trp14">Flavin + tryptophan, 14 spins (default)</option><option value="trp27">Flavin + tryptophan, 27 spins</option><option value="asc">Flavin + ascorbate</option><option value="ideal">Idealised one-nucleus pair</option></select></div>
+      <div class="ctl"><label for="scRate">Speed <output id="scRateOut">6 nights/s</output></label>
+        <input type="range" id="scRate" min="1" max="20" step="1" value="6"></div>
+      <div class="ctl"><button type="button" id="scHeat">Heat the flock</button></div>
+      <button type="button" class="sw" id="scMove" role="switch" aria-checked="true"><i></i><span>Let the birds move<small>Neighbors are found again as the birds shift. Off: fixed positions, the equilibrium model.</small></span></button>
+    </div>
+  </details>
+
+  <section class="lenses" aria-label="Three views of the same flight">
+    <div class="lens">
+      <div class="hd"><span class="n">1</span><h3>The molecule</h3></div>
+      <p class="sub">A light-sensitive molecule reacts differently at different angles to the field.</p>
+      <canvas id="lnYield" aria-label="Singlet yield against the angle between field line and molecule"></canvas>
+      <p class="cap" id="lnYieldCap"></p>
+    </div>
+    <div class="lens">
+      <div class="hd"><span class="n">2</span><h3>The compass reading</h3></div>
+      <p class="sub">Counting reactions gives each bird a noisy estimate of its heading.</p>
+      <canvas id="lnDial" aria-label="Scatter of compass readings around the true heading"></canvas>
+      <p class="cap" id="lnDialCap"></p>
+    </div>
+    <div class="lens">
+      <div class="hd"><span class="n">3</span><h3>The flock</h3></div>
+      <p class="sub">Share of birds that choose poleward each night.</p>
+      <div class="bars">
+        <div class="bar lone"><span>Alone</span><div class="tr"><i id="barLone"></i></div><output id="barLoneV">–</output></div>
+        <div class="bar flock"><span>This flock</span><div class="tr"><i id="barFlock"></i></div><output id="barFlockV">–</output></div>
+      </div>
+      <p class="bars-note">The line marks 50%: a coin flip.</p>
+      <p class="cap" id="lnFlockCap"></p>
+    </div>
+  </section>
+
+  <section class="about" id="about" aria-labelledby="aboutH">
+    <h2 id="aboutH">About this simulation</h2>
+    <p class="tag"><b>Radical Peer Pressure:</b> how a flock of noisy chemical compasses finds north.</p>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="n">1</span>The title</h3>
+        <p>A <b>radical pair</b> is the light-driven chemical reaction proposed as a compass in a bird’s eye. <b>Peer pressure</b> is the pull each bird feels from its neighbors. The name is the model: weak sensors made reliable by pressure from peers.</p>
+        <p>The scene follows one flock of 450 birds on a flight from 8°N to 65°N, about 6,300 km at 150 km a night.</p>
+      </div>
+      <div class="card">
+        <h3><span class="n">2</span>What it shows</h3>
+        <ul>
+          <li><b>Noise blurs the compass.</b> Radio-frequency noise shrinks the yield swing of the radical pair, so each bird’s heading error grows. At full noise and default settings, a bird flying alone slows from about 136 km a night to about 31.</li>
+          <li><b>Neighbors repair it.</b> With the same jammed compasses, birds that copy each other fly at about 144 km a night.</li>
+          <li><b>Heat undoes it.</b> If birds ignore their neighbors too often, the order melts and the speed falls back toward the lone bird’s.</li>
+          <li><b>One prediction, not a finding.</b> Flocking birds should tolerate radio noise better than lone birds. The published noise experiments tested birds alone.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3><span class="n">3</span>What it aims to teach</h3>
+        <ol>
+          <li><b>Counting noise.</b> A measurement built from N independent events has an error that falls as 1/√N.</li>
+          <li><b>Errors accumulate.</b> A noisy heading each night is a random walk: the signal grows like n, the scatter like √n.</li>
+          <li><b>Alone versus together.</b> A lone bird responds to a cue like a paramagnet, weakly and smoothly. A coupled flock behaves like a ferromagnet and responds strongly, but only below a critical temperature.</li>
+          <li><b>Models are chains of assumptions.</b> The page separates what comes from the literature from what is our choice.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3><span class="n">4</span>What is real and what is chosen</h3>
+        <ul>
+          <li><b>From the literature:</b> the size of the yield swing for each radical pair and the 26° heading error at 10³ photons (Hiscock et al. 2019), that radio noise disorients robins (Engels et al. 2014), and about seven neighbors per bird (Bialek et al. 2012).</li>
+          <li><b>Ours:</b> the curve shape (one nuclear spin, rescaled), the percentage scale of the noise, the coupling J, the 150 km night, and treating each bird as a two-state spin.</li>
+        </ul>
+      </div>
+      <div class="card wide">
+        <h3><span class="n">5</span>The statistical physics, step by step</h3>
+        <div class="chain5">
+          <div class="step"><p class="lab"><b>Counting.</b> The reaction products among N photons are binomial, so the yield is known to √(Φ(1−Φ)/N). Dividing by the slope turns that into an angle error.</p>
+            <div class="eq">σ = √(Φ(1−Φ)/N) / |dΦ/dθ| <em>falls as 1/√N, grows as the yield swing shrinks</em></div><span class="gt">Gould and Tobochnik: 3.5 binomial, 3.7 central limit theorem</span></div>
+          <div class="step"><p class="lab"><b>One bird.</b> A heading with Gaussian error σ points the right way on average by e<sup>−σ²/2</sup>. A two-state bird in a weak field at temperature T does tanh(h/T). Setting them equal turns compass error into the cue h.</p>
+            <div class="eq">m<sub>1</sub> = e<sup>−σ²/2</sup> = tanh(h/T) <em>a lone bird is a paramagnet</em></div><span class="gt">5.2 non-interacting moments</span></div>
+          <div class="step"><p class="lab"><b>The flock.</b> Each bird has a spin s = ±1, poleward or equatorward, and feels its seven nearest neighbors. Each night every bird may flip by the Metropolis rule.</p>
+            <div class="eq">E = −J Σ<sub>⟨ij⟩</sub> s<sub>i</sub>s<sub>j</sub> − h Σ<sub>i</sub> s<sub>i</sub> <em>agree with neighbors; follow the compass</em></div><span class="gt">5.6.2 Metropolis simulation</span></div>
+          <div class="step"><p class="lab"><b>The transition.</b> In mean-field theory, with q neighbors, order appears below T<sub>c</sub> = qJ. Near it the response to a weak cue is large.</p>
+            <div class="eq">m = tanh[(qJm + h)/T], χ = (1−m²) / (T − qJ(1−m²)) <em>Curie–Weiss: χ = 1/(T − T<sub>c</sub>) above T<sub>c</sub></em></div><span class="gt">5.7, 9.1 mean-field and Landau theory</span></div>
+          <div class="step" style="grid-column:1/-1"><p class="lab"><b>The flight.</b> The flock’s average heading m sets its speed. Each bird’s night is a step of a random walk, so after n nights the latitude gained has mean n·a·m and variance n·a²(1−m²).</p>
+            <div class="eq">speed = 150 km × m <em>the amber line in the plot is this quantity, averaged over about a dozen nights</em></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <details class="phys">
+    <summary>Show the physics</summary>
+    <p class="chain" id="scChain" aria-live="off"></p>
+    <div class="cols">
+      <div>
+        <h3 class="sub">From a molecule to a flock</h3>
+        <p><b>1. The molecule.</b> Light puts two electron spins in a pair of molecules into a singlet state. Earth’s field and a nuclear spin make the pair flicker between singlet and triplet, and the fraction that reacts from the singlet state, Φ, depends on the angle θ between the field line and the molecule. Reversing the field changes nothing, so this is an <i>inclination</i> compass: it reads the tilt of the field lines, and the bird tells poleward from equatorward by which way they dip.</p>
+        <div class="eq">Φ(θ) = k ∫ e<sup>−kt</sup> Tr[P<sub>S</sub> ρ(t)] dt <em>singlet yield of the model radical pair</em></div>
+        <p><b>2. One heading.</b> Each pair reacts independently, so the count of singlet products among N pairs is binomial and the yield is known to √(Φ(1−Φ)/N). Dividing by the slope converts that to an angle error. Radio-frequency noise flattens the curve, the slope falls, and the error grows. N counts photons absorbed by one grouped cell of receptors, and the swing of Φ with angle is set by the chosen radical pair (Hiscock et al. 2019, Table 1): 0.13% for the default flavin–tryptophan pair, against about 15% for our one-nucleus toy.</p>
+        <div class="eq">σ = √(Φ(1−Φ)/N) / |dΦ/dθ| <em>falls as 1/√N, grows as the yield swing shrinks</em></div>
+        <p><b>3. One bird.</b> A bird that picks its heading with error σ points the right way on average by e<sup>−σ²/2</sup>. This is exactly what a two-state bird in a weak field does at temperature T, which is how the compass error becomes the cue h of the Ising model.</p>
+        <div class="eq">m<sub>1</sub> = e<sup>−σ²/2</sup> = tanh(h/T) <em>a lone bird is a paramagnet</em></div>
+      </div>
+      <div>
+        <h3 class="sub">Why neighbors help</h3>
+        <p><b>4. The flock.</b> Each bird has a spin s = ±1, poleward or equatorward. Every night each bird may flip, always if that lowers the energy and with probability e<sup>−ΔE/T</sup> if it raises it (the Metropolis rule). With the switch off, J = 0 and each bird decides alone. With it on, J = 1 and each bird is pulled toward its neighbors.</p>
+        <div class="eq">E = −J Σ<sub>⟨ij⟩</sub> s<sub>i</sub> s<sub>j</sub> − h Σ<sub>i</sub> s<sub>i</sub> <em>agree with neighbors; follow the cue</em></div>
+        <p>Below a critical temperature the neighbors’ pull is stronger than the noise. Even a weak cue h then tips the whole flock one way, and the flock’s response to a small cue is far larger than a lone bird’s. Above it, neighbors lose their grip and the flock is only as good as its members. In mean-field theory the transition sits at T<sub>c</sub> = qJ for q neighbors:</p>
+        <div class="eq">m = tanh[(q J m + h) / T] <em>self-consistent heading of the flock</em></div>
+        <p><b>What this scene leaves out.</b> The radical-pair compass is a leading hypothesis, not a settled mechanism. The radical pairs are calibrated in two numbers only: the size of the yield swing (Hiscock et al. 2019, Table 1) and one anchor, a 26° heading error for the default pair at 1000 photons per cell. The angular shape of the curve is still our one-nucleus curve, scaled. The radio-frequency noise is modelled as a uniform blur of the angle dependence, and its percentage is relative: 100% is just enough to scramble the chosen pair when N = 10⁴, not a measured field strength. and the step from angle error to a poleward or equatorward choice is a modelling choice. The flock is a thermal-equilibrium model with a fixed number of neighbors. When the birds move, each bird’s neighbors are found again from where the birds now are. In my runs this leaves the flock’s heading close to the fixed-position result (97% against 97% at T = 3.2), but the motion itself (drift along the heading, spacing forces, a slow ripple) is drawn for looks and is not calibrated to real flocks. The shape of the story, noisy sensors made reliable by coupling, is the robust part.</p>
+      </div>
+    </div>
+  </details>
+
+  <div class="go-lab"><p>Want every chart and control? The full lab has the three pieces side by side: the compass, a journey of 500 lone birds, and a temperature sweep through the flock’s phase transition.</p><a class="btn primary" href="#lab" id="openLab2">Open the full lab →</a></div>
+  <p class="src">These are teaching models. Equations follow Gould and Tobochnik, <i>Statistical and Thermal Physics</i> (2010): Sec. 3.5 (binomial distribution), 3.7 (central limit theorem), 5.2 (non-interacting moments), 5.6.2 (Metropolis simulation), 5.7 and 9.1 (mean-field and Landau theory).</p>
+  <p class="src credits">Made by Renato III Fernan Bolo, Abraham Joel Gaddi, Miel Gabriel Lagdan, Crisleo John II Martinito, Venessa Joy Urquico and Chariz Vanzuela for PHYSICS 151: Statistical Physics (Mr. Ramon Jose C. Bagunu), University of the Philippines Manila. Code, sources and tests: <a href="https://github.com/renatoiiibolo/radical-peer-pressure">github.com/renatoiiibolo/radical-peer-pressure</a>.</p>
+</div>
+</div>
+
+<div id="lab" hidden>
+<nav class="acts-nav" aria-label="Lab sections"><div class="in">
+  <a href="#" id="backScene" class="go"><b>←</b>Back to the flight</a><span class="sp"></span>
+  <a href="#act1"><b>1</b>Read the field</a><a href="#act2"><b>2</b>One bird, one error</a><a href="#act3"><b>3</b>Many wrongs make a right</a>
+</div></nav>
+<div class="wrap">
+  <header class="lab-head"><h1>The full lab</h1>
+  <p class="lead">The flight scene is built from three pieces. Here each one has all its controls and charts. <b>Act 1</b> shows what the compass can read. <b>Act 2</b> shows how its errors pile up over a journey. <b>Act 3</b> shows how a flock of neighbors cancels them.</p></header>
+
+  <!-- Act 1 -->
+  <section class="act" id="act1" aria-labelledby="h1a">
+    <div class="act-head"><div class="num">1</div><div><h2 id="h1a">Read the field</h2>
+      <p>Earth's field is close to a bar magnet's. Its lines tilt steeper toward the poles, and a molecule in the bird's eye reacts differently depending on the angle between a field line and the molecule. Drag the bird along the surface, or use the sliders.</p></div></div>
+    <div class="hero">
+      <div class="stage draggable" id="a1Stage">
+        <canvas id="a1Earth" aria-label="Cross-section of Earth with dipole field lines and a bird at the chosen latitude"></canvas>
+        <div class="hud hud-m"><div class="k">Dip angle I</div><div class="v" id="a1Dip">59°</div></div>
+        <div class="hud legend"><span class="ln" style="color:var(--pole)"><i></i>field line</span><span class="ln" style="color:#fff"><i></i>receptor axis</span></div>
+        <div class="hud hud-lat"><div>Latitude <b id="a1Lat">40°N</b><br>Field strength <b id="a1B">45 µT</b></div></div>
+      </div>
+      <aside class="rail" aria-label="Act 1 controls">
+        <div class="ctl"><label for="rngA1Lat">Latitude <output id="outA1Lat">40°N</output></label>
+          <small>Where the bird stands. You can also drag it on the picture.</small>
+          <input type="range" id="rngA1Lat" min="0" max="85" step="1" value="40"></div>
+        <div class="ctl"><label for="rngA1Tau">Receptor tilt <output id="outA1Tau">0°</output></label>
+          <small>Axis of the molecule, tilted from vertical toward the pole.</small>
+          <input type="range" id="rngA1Tau" min="-60" max="60" step="1" value="0"></div>
+        <div class="ctl"><label for="selA1Sensor">Radical pair</label>
+          <small>Sets how much the yield changes with angle: Hiscock et al. 2019, Table 1.</small>
+          <select id="selA1Sensor"><option value="trp14">Flavin + tryptophan, 14 spins (0.13%)</option><option value="trp27">Flavin + tryptophan, 27 spins (0.01%)</option><option value="asc">Flavin + ascorbate (6.7%)</option><option value="ideal">Idealised one-nucleus pair (about 15%)</option></select></div>
+        <div class="ctl"><label for="rngA1N">Photons per receptor cell <output id="outA1N">1.0×10³</output></label>
+          <small>Reactions counted by one group of cells in one heading reading. Hiscock et al. use 10² to 10⁴.</small>
+          <input type="range" id="rngA1N" min="2" max="6" step="0.1" value="3"></div>
+        <div class="ctl"><label for="rngA1Dist">Radio-frequency noise <output id="outA1Dist">0% · signal left 100%</output></label>
+          <small>Weak radio-frequency noise (Engels et al. 2014) flattens the yield curve. The percentage is relative: 100% just jams this pair at 10³ photons. “Signal left” is the fraction of the yield swing that survives.</small>
+          <input type="range" id="rngA1Dist" min="0" max="100" step="1" value="0"></div>
+        <div class="btns">
+          <button id="btnA1Rev" type="button" aria-pressed="false">Reverse the field</button>
+          <button id="btnA1Reset" type="button">Reset</button>
+          <a class="btn primary" id="a1Fly" href="#act2">Fly with this compass</a>
+        </div>
+        <p class="note">The size of the yield swing comes from the literature. The shape of the curve is still our one-nucleus curve, scaled.</p>
+      </aside>
+    </div>
+    <div class="tiles" aria-label="Act 1 readouts">
+      <div class="tile"><div class="k">Field strength</div><div class="v" id="a1TB">45 µT</div><div class="s" id="a1TBs">dipole field</div></div>
+      <div class="tile"><div class="k">Angle θ</div><div class="v" id="a1TTheta">31°</div><div class="s">between field line and receptor axis</div></div>
+      <div class="tile"><div class="k">Yield swing</div><div class="v" id="a1TContrast">15%</div><div class="s">singlet yield, best to worst angle</div></div>
+      <div class="tile"><div class="k">Compass error σ</div><div class="v pole" id="a1TSigma">2°</div><div class="s" id="a1TSigmas">standard deviation of one heading reading</div></div>
+    </div>
+    <div class="charts">
+      <div class="chart"><h3>Singlet yield against angle</h3><p>The curve is symmetric about 90°. Reversing the field moves the filled dot to its mirror image at the same height.</p>
+        <canvas id="a1ChYield" aria-label="Singlet yield against angle"></canvas>
+        <div class="key"><span style="color:var(--pole)">yield Φ (%)</span><span class="dash" style="color:var(--dim)">without disturbance</span></div></div>
+      <div class="chart"><h3>Heading error against angle</h3><p>Smallest where the yield changes fastest. At 0° and 90° the slope is zero and the compass reads nothing.</p>
+        <canvas id="a1ChErr" aria-label="Heading error against angle"></canvas>
+        <div class="key"><span style="color:var(--pole)">σ at this N</span><span class="dash" style="color:var(--dim)">no information</span></div></div>
+      <div class="chart"><h3>Heading error against pairs counted</h3><p>Counting 100 times more pairs cuts the error tenfold. Both axes are logarithmic.</p>
+        <canvas id="a1ChN" aria-label="Heading error against number of pairs"></canvas>
+        <div class="key"><span style="color:var(--pole)">σ at this angle</span></div></div>
+    </div>
+    <div class="cols">
+      <div>
+        <h3 class="sub">The model</h3>
+        <p>Light puts two electrons in a pair of linked molecules into a singlet state. The magnetic field and a nearby nuclear spin make the pair flicker between singlet and triplet, and after about a microsecond it reacts. The fraction that reacts from the singlet state is the singlet yield Φ.</p>
+        <div class="eq">H = γ B·(S<sub>1</sub> + S<sub>2</sub>) + I·A·S<sub>1</sub> <em>two electron spins, one nuclear spin</em></div>
+        <div class="eq">Φ(θ) = k ∫<sub>0</sub><sup>∞</sup> e<sup>−kt</sup> Tr[P<sub>S</sub> ρ(t)] dt <em>θ: angle between field and molecular axis</em></div>
+        <p>Φ depends on the angle between the field line and the molecule, and reversing the field leaves it unchanged. This compass reads the tilt of the field lines (inclination). It cannot tell which end points north.</p>
+        <p>Each pair reacts independently, so the number of singlet products among the N photons counted by a group of receptor cells is binomial, with a spread of √(Φ(1−Φ)/N) in the estimate of Φ. Hiscock et al. (2019) show that this counting noise sets a lower bound on the heading error. Converting that to an angle gives the heading error:</p>
+        <div class="eq">σ = √(Φ(1−Φ)/N) / |dΦ/dθ| <em>falls as 1/√N, diverges where the slope is zero</em></div>
+        <div class="eq">tan I = 2 tan λ, B = B<sub>0</sub> √(1 + 3 sin²λ) <em>dipole dip angle and field strength</em></div>
+      </div>
+      <div>
+        <h3 class="sub">Things to try</h3>
+        <ul>
+          <li><b>Drag the bird to the equator.</b> The field lines run horizontally and an upright receptor sees them at 90°, where the yield has no slope. The compass is blind. Tilt the receptor 40° and it works again.</li>
+          <li><b>Reverse the field.</b> The arrow flips and θ becomes 180° − θ. The yield and the error do not change.</li>
+          <li><b>Raise the photon count from 10³ to 10⁵.</b> The error falls tenfold, and the point slides down a line of slope −½. Real cells might not gather that many.</li>
+          <li><b>Switch the radical pair.</b> The flavin–ascorbate pair has a swing 50 times larger than the default and reads to a fraction of a degree. The 27-spin pair has almost no swing and cannot read a heading at all.</li>
+          <li><b>Raise the radio-frequency noise.</b> The yield swing shrinks, the slope falls with it, and the error grows by the same factor.</li>
+          <li><b>Press Fly with this compass.</b> Act 2 starts with this error.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Act 2 -->
+  <section class="act" id="act2" aria-labelledby="h2a">
+    <div class="act-head"><div class="num">2</div><div><h2 id="h2a">One bird, one error</h2>
+      <p>Five hundred lone birds leave the same start. Each night a bird flies one night’s distance (taken as 150 km) along its compass reading, which is wrong by a random angle. A compass gives a direction but not a position, so nothing pulls a bird back after a mistake.</p></div></div>
+    <div class="hero">
+      <div class="stage" id="a2Stage">
+        <canvas id="a2Canvas" aria-label="Paths of 500 birds with a noisy compass, spreading out as a cone"></canvas>
+        <div class="hud hud-m"><div class="k">Landing spread s</div><div class="v" id="a2Spread">0.00</div></div>
+        <div class="hud legend"><span class="ln" style="color:var(--pole)"><i></i>bird</span><span class="ln dsh" style="color:#fff"><i></i>±1σ, ±2σ theory</span></div>
+      </div>
+      <aside class="rail" aria-label="Act 2 controls">
+        <div class="ctl"><label for="rngA2Sigma">Compass error σ <output id="outA2Sigma">26°</output></label>
+          <small>Standard deviation of the heading error each night. The default, 26°, is the best case Hiscock et al. (2019) find for the flavin–tryptophan pair at 10³ photons.</small>
+          <input type="range" id="rngA2Sigma" min="1" max="180" step="1" value="26"></div>
+        <div class="ctl"><label for="rngA2N">Journey length <output id="outA2N">40 nights · 6.0 thousand km</output></label>
+          <input type="range" id="rngA2N" min="10" max="100" step="5" value="40"></div>
+        <div class="ctl"><label for="rngA2W">Target radius <output id="outA2W">2 nights · 300 km</output></label>
+          <small>A bird is on target if it lands this close to the goal. One night of flight is taken as 150 km, within the 100 to 300 km range typical of songbirds.</small>
+          <input type="range" id="rngA2W" min="0.5" max="8" step="0.5" value="2"></div>
+        <div class="btns">
+          <button id="btnA2Release" type="button" class="primary">Release the birds</button>
+          <button id="btnA2New" type="button">New birds</button>
+        </div>
+        <p class="note">The sideways axis is stretched, so the circular target is drawn as an ellipse.</p>
+      </aside>
+    </div>
+    <div class="tiles" aria-label="Act 2 readouts">
+      <div class="tile"><div class="k">Compass error σ</div><div class="v pole" id="a2TSigma">17°</div><div class="s">set above, or carried over from Act 1</div></div>
+      <div class="tile"><div class="k">Landing spread</div><div class="v" id="a2TSpread">0.00</div><div class="s" id="a2TSpreadS">theory</div></div>
+      <div class="tile"><div class="k">Birds on target</div><div class="v" id="a2THit">0%</div><div class="s" id="a2THitS">theory</div></div>
+      <div class="tile"><div class="k">Progress per night</div><div class="v" id="a2TProg">0.000</div><div class="s" id="a2TProgS">theory</div></div>
+    </div>
+    <div class="charts">
+      <div class="chart"><h3>Where the birds land</h3><p>Sideways position at the end of the journey. The dashed curve is a Gaussian with the predicted spread.</p>
+        <canvas id="a2ChHist" aria-label="Histogram of landing positions with Gaussian overlay"></canvas>
+        <div class="key"><span style="color:var(--pole)">500 birds</span><span class="dash" style="color:#fff">Gaussian, theory</span><span style="color:var(--ok)">target width</span></div></div>
+      <div class="chart"><h3>Spread grows as √n</h3><p>Standard deviation of the sideways position, night by night.</p>
+        <canvas id="a2ChSpread" aria-label="Spread against night"></canvas>
+        <div class="key"><span style="color:var(--pole)">simulation</span><span class="dash" style="color:#fff">theory</span></div></div>
+      <div class="chart"><h3>Birds on target against compass error</h3><p>For this journey length and target. The ring marks the simulation at the current error.</p>
+        <canvas id="a2ChHit" aria-label="Hit probability against compass error"></canvas>
+        <div class="key"><span style="color:#fff">theory</span><span class="dots" style="color:var(--pole)">simulation</span></div></div>
+    </div>
+    <div class="cols">
+      <div>
+        <h3 class="sub">The model</h3>
+        <p>Each night a bird flies one unit along a heading that is off by a random angle <i>e</i>, drawn from a normal distribution with standard deviation σ. The forward step is cos <i>e</i> and the sideways step is sin <i>e</i>.</p>
+        <div class="eq">y<sub>n</sub> = Σ<sub>i</sub> sin e<sub>i</sub> <em>⟨sin e⟩ = 0, ⟨sin²e⟩ = (1 − e<sup>−2σ²</sup>)/2</em></div>
+        <p>Sideways errors add like the steps of a random walk. By the central limit theorem the landing position is Gaussian, and its variance grows in proportion to the number of nights.</p>
+        <div class="eq">s² = n (1 − e<sup>−2σ²</sup>) / 2 <em>sideways variance; for small σ, s ≈ σ √n</em></div>
+        <div class="eq">⟨cos e⟩ = e<sup>−σ²/2</sup> <em>average progress per night, so the birds land a little short of the goal</em></div>
+        <p>The forward position is also a sum of independent steps, so the landing point is Gaussian in both directions. A bird is on target if it lands within a radius w of the goal, and the probability is the Gaussian integrated over that disk. At 40 nights this theory is accurate to a few percentage points, and it improves as the journey gets longer.</p>
+        <p>The last line is the lone bird's alignment with its goal. It plays the role that m = tanh(h/T) plays in Act 3, and it falls toward zero as the compass becomes useless.</p>
+      </div>
+      <div>
+        <h3 class="sub">Things to try</h3>
+        <ul>
+          <li><b>Double the journey.</b> The spread grows by √2, not by 2.</li>
+          <li><b>Halve the compass error.</b> The spread halves and the share of birds on target rises sharply.</li>
+          <li><b>Click New birds.</b> Different birds, the same distribution. The histogram stays Gaussian.</li>
+          <li><b>Push σ toward 180°.</b> Progress per night falls toward 0.01 and the birds barely leave the start. This is the situation of Act 3, where a lone bird's cue is weak.</li>
+          <li><b>Go back to Act 1</b> and press Fly with this compass to see what a real reading error means for a journey.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Act 3 -->
+  <div class="act" id="act3">
+    <div class="act-head"><div class="num">3</div><div><h2 id="h3a">Many wrongs make a right</h2>
+      <p>A lone bird with a weak cue is nearly lost. Birds that copy their neighbors can still find the way. Each night every bird picks <b class="pole">poleward</b> or <b class="equa">equatorward</b>, feels a weak pull from the field, and follows the birds around it. Lower the temperature and a crowd of guesses turns into a decision.</p></div></div>
+<section class="hero" aria-label="Flock simulation">
+    <div class="stage" id="stage">
+      <canvas id="cvBg"></canvas>
+      <canvas id="cvFg"></canvas>
+      <div class="hud hud-m"><div class="k">Flock heading m</div><div class="v" id="hudM">+0.00</div></div>
+      <div class="hud legend"><span class="up"><i></i>poleward</span><span class="dn"><i></i>equatorward</span></div>
+      <div class="hud hud-lat"><canvas id="cvDip" width="104" height="104"></canvas><div>Latitude <b id="hudLat">8.0°N</b><br>Field dip <b id="hudDip">16°</b> · night <b id="hudNight">0</b></div></div>
+      <div class="banner" id="banner" role="status"><div class="t">Arrived at 65°N</div><div class="s" id="bannerSub"></div></div>
+    </div>
+
+    <aside class="rail" aria-label="Controls">
+      <div class="ctl"><label for="rngT">Temperature T <output id="outT">4.10</output></label>
+        <small>Noise in each bird's choice, in units of the coupling J, and as a fraction of the mean-field critical temperature T_c (the simulated flock’s transition sits near 0.63 of it).</small>
+        <input type="range" id="rngT" min="0.4" max="8" step="0.05" value="4.1"></div>
+      <div class="ctl"><label for="rngH">Compass cue h <output id="outH">+0.05</output></label>
+        <small>Pull toward the pole from the magnetic field. Negative pulls toward the equator. A compass with error σ gives h = T·atanh(e<sup>−σ²/2</sup>): use the button below to set it from Acts 1 and 2.</small>
+        <input type="range" id="rngH" min="-8" max="8" step="0.05" value="0.05"></div>
+      <div class="ctl"><label for="rngK">Neighbors each bird follows <output id="outK">7</output></label>
+        <small>Nearest birds in the flock. Starlings follow about seven (Bialek et al. 2012).</small>
+        <input type="range" id="rngK" min="3" max="12" step="1" value="7"></div>
+      <div class="ctl"><label for="rngN">Birds N <output id="outN">500</output></label>
+        <input type="range" id="rngN" min="150" max="800" step="50" value="500"></div>
+      <div class="ctl"><label for="rngRate">Speed <output id="outRate">6 nights/s</output></label>
+        <input type="range" id="rngRate" min="2" max="60" step="1" value="6"></div>
+      <div class="btns">
+        <button id="btnPause" type="button">Pause</button>
+        <button id="btnTrails" type="button" aria-pressed="true">Trails on</button>
+        <button id="btnScatter" type="button">Scatter</button>
+        <button id="btnAlign" type="button">Align poleward</button>
+        <button id="btnCompass" type="button">Cue from the compass</button>
+        <button id="btnFlip" type="button">Flip the cue</button>
+        <button id="btnReset" type="button">Restart route</button>
+        <button id="btnSweep" type="button" class="primary">Run temperature sweep</button>
+      </div>
+      <p class="note" id="sweepNote">The sweep heats an ordered flock from T = 0.6 to 7.5 and records the heading and its fluctuations at each step.</p>
+    </aside>
+  </section>
+
+  <section class="tiles" aria-label="Readouts">
+    <div class="tile"><div class="k">Flock heading</div><div class="v pole" id="tM">0.00</div><div class="s">average over about 30 nights</div></div>
+    <div class="tile"><div class="k">Lone bird, tanh(h/T)</div><div class="v" id="tL">0.00</div><div class="s" id="tLs">same cue, no neighbors</div></div>
+    <div class="tile"><div class="k">Flock ÷ lone bird</div><div class="v" id="tA">–</div><div class="s">heading ratio for the same cue</div></div>
+    <div class="tile"><div class="k">Mean-field T<sub>c</sub></div><div class="v" id="tC">6.3</div><div class="s">equals q J, with q neighbors on average</div></div>
+  </section>
+
+  <section class="charts" aria-label="Charts">
+    <div class="chart"><h3>Heading over the last 360 nights</h3><p>The flock's average direction, one point per night.</p>
+      <canvas id="chStrip" aria-label="Flock heading against night"></canvas>
+      <div class="key"><span style="color:var(--pole)">simulation</span><span class="dash" style="color:#fff">mean-field flock</span><span class="dot" style="color:var(--equa)">lone bird</span></div></div>
+    <div class="chart"><h3>Order against temperature</h3><p>Magnitude of the heading |m|. Run the sweep to place the dots.</p>
+      <canvas id="chMT" aria-label="Order parameter against temperature"></canvas>
+      <div class="key"><span class="dots" style="color:var(--pole)">sweep</span><span style="color:#fff">mean-field flock</span><span class="dot" style="color:var(--equa)">lone bird</span></div></div>
+    <div class="chart"><h3>Sensitivity to the cue, χ</h3><p>How strongly the heading responds to a small change in h.</p>
+      <canvas id="chChi" aria-label="Susceptibility against temperature"></canvas>
+      <div class="key"><span class="dots" style="color:var(--pole)">sweep, from fluctuations</span><span style="color:#fff">mean-field flock</span><span class="dot" style="color:var(--equa)">lone bird</span></div></div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h3 class="sub">The model</h3>
+      <p>Each bird has a spin <i>s</i> = +1 (poleward) or −1 (equatorward). Every night, each bird in turn may flip. A flip is always accepted if it lowers the energy, and accepted with probability e<sup>−ΔE/T</sup> if it raises it (the Metropolis rule).</p>
+      <div class="eq">E = −J Σ<sub>⟨ij⟩</sub> s<sub>i</sub> s<sub>j</sub> − h Σ<sub>i</sub> s<sub>i</sub> <em>agree with neighbors; follow the cue</em></div>
+      <p><b>A lone bird</b> has no neighbors, so it is a paramagnet. Its average heading is</p>
+      <div class="eq">m = tanh(h / T)</div>
+      <p><b>A flock</b> feels the cue plus the average of its q neighbors. In mean-field theory that gives a self-consistent equation with a phase transition at T<sub>c</sub> = qJ:</p>
+      <div class="eq">m = tanh[(q J m + h) / T] <em>orders spontaneously below T<sub>c</sub></em></div>
+      <div class="eq">χ = (1 − m²) / (T − q J (1 − m²)) <em>Curie–Weiss: χ = 1/(T − T<sub>c</sub>) above T<sub>c</sub></em></div>
+      <p><b>Why it matters for migration.</b> A bird that flies +1 or −1 degrees per night is a random walker. After <i>n</i> nights the flock's latitude has mean <i>n a m</i> and variance <i>n a</i>²(1 − m²), so a larger m means a faster and more reliable trip. The ruler on the right of the stage compares the flock with a lone-bird average.</p>
+    </div>
+    <div>
+      <h3 class="sub">Things to try</h3>
+      <ul>
+        <li><b>Cool through the transition.</b> Set h = 0 and lower T from 8 to 3. Domains of amber and cyan grow, then one colour wins. Which one is chosen by chance.</li>
+        <li><b>Watch a weak cue get amplified.</b> Keep h at 0.05 and sit near T = 6.5. The flock's heading is about ten times the lone-bird value. Far above the transition the two nearly agree.</li>
+        <li><b>Test a stubborn flock.</b> Cool to T = 2.5 with h = +0.3 and let the flock fully align. Press Flip the cue, and raise the speed to hurry things along. The flock holds its heading for thousands of nights before a small patch of the new direction appears and spreads (metastability). At T = 5.2 it turns within about twenty nights.</li>
+        <li><b>Compare with mean-field.</b> Run the sweep. The simulated transition sits well below the mean-field T<sub>c</sub> because neighboring birds are correlated, which mean-field theory ignores. The sensitivity peak stays finite because the flock is finite.</li>
+        <li><b>Change the neighbor count.</b> More neighbors raise the transition temperature, as T<sub>c</sub> = qJ predicts.</li>
+      </ul>
+    </div>
+  </section>
+
+  </div>
+  <p class="src">These are teaching models. The radical-pair compass is still a leading hypothesis for how birds sense the field, not a settled mechanism. The yield curve is computed for one nuclear spin with a flavin-like axial hyperfine tensor (−0.1 and 1.7 mT) and a recombination rate of 1 µs⁻¹, then rescaled so that its swing matches the published value for the chosen radical pair (Hiscock et al. 2019, Table 1). One further number, the effective number of independent receptor cells, is fixed by their 26° lower bound for the 14-spin flavin–tryptophan pair at 10³ photons. The real curves have a different shape. Radio-frequency noise (Engels et al. 2014) is modelled as a uniform shrinking of the angle dependence, its percentage is relative, and taking an angle error one for one as a heading error is a modelling choice. One night of flight is set to 150 km. The flock in Act 3 is a thermal-equilibrium model with fixed neighbors; starling flocks follow about seven (Bialek et al. 2012). Equations follow Gould and Tobochnik, <i>Statistical and Thermal Physics</i> (2010): Sec. 3.5 (binomial distribution), 3.7 (central limit theorem), 5.2 (non-interacting moments), 5.6.2 (Metropolis simulation), 5.7 and 9.1 (mean-field and Landau theory).</p>
+</div>
+</div>
+<script src="js/yieldtable.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/act1.js"></script>
+<script src="js/act2.js"></script>
+<script src="js/act3.js"></script>
+<script>Shared.init();</script>
+</body>
+</html>

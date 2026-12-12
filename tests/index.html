@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ising flock physics tests</title>
+<style>body{font:14px/1.5 ui-monospace,Menlo,monospace;padding:16px;background:#fff;color:#111}.pass{color:#0a7a2f}.fail{color:#c00;font-weight:700}.info{color:#555}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script src="../js/yieldtable.js"></script>
+<script src="../js/physics.js"></script>
+<script>
+(function () {
+  const P = window.Phys, lines = []; let fails = 0;
+  function check(name, ok, detail) { if (!ok) fails++; lines.push('<span class="' + (ok ? 'pass' : 'fail') + '">' + (ok ? 'PASS ' : 'FAIL ') + name + '</span>  ' + detail); }
+  function info(t) { lines.push('<span class="info">' + t + '</span>'); }
+  const f = (v, n) => v.toFixed(n === undefined ? 4 : n);
+
+  // 1. Dipole dip angle: tan I = 2 tan(lat). At 45 deg, I = atan(2) = 63.435 deg.
+  check('dip angle at 45N', Math.abs(P.dipAngleDeg(45) - 63.4349) < 1e-3, 'I = ' + f(P.dipAngleDeg(45)));
+
+  // 2. Mean-field solver is self-consistent, Tc = q, and beta = 1/2 near Tc.
+  (function () {
+    const q = 6, T = 4, h = 0.3, m = P.meanFieldM(T, q, h);
+    check('mean-field root satisfies m = tanh((qm+h)/T)', Math.abs(m - Math.tanh((q * m + h) / T)) < 1e-10, 'm = ' + f(m, 6));
+    check('mean-field: no order above Tc (h=0, T=1.2 Tc)', Math.abs(P.meanFieldM(7.2, q, 0)) < 1e-3, 'm = ' + f(P.meanFieldM(7.2, q, 0), 6));
+    const eps = 0.01, mc = P.meanFieldM(q * (1 - eps), q, 0), pred = Math.sqrt(3) * (1 - eps) * Math.sqrt(eps);
+    check('mean-field exponent beta = 1/2 (Eq. 5.112)', Math.abs(mc / pred - 1) < 0.03, 'm = ' + f(mc) + ', sqrt(3) (T/Tc) sqrt(eps) = ' + f(pred));
+    const chi = P.meanFieldChi(1.1 * q, q, 0);
+    check('Curie-Weiss law chi = 1/(T-Tc) above Tc', Math.abs(chi * 0.1 * q - 1) < 1e-6, 'chi = ' + f(chi, 4));
+    const dm = (P.meanFieldM(T, q, h + 1e-5) - P.meanFieldM(T, q, h - 1e-5)) / 2e-5;
+    check('chi formula equals numerical dm/dh', Math.abs(dm / P.meanFieldChi(T, q, h) - 1) < 1e-4, 'numeric ' + f(dm) + ', formula ' + f(P.meanFieldChi(T, q, h)));
+  })();
+
+  // 3. Non-interacting birds (J = 0 graph) give m = tanh(h/T).
+  (function () {
+    const rng = P.mulberry32(1), L = P.flockLayout(400, rng), g = P.buildGraph(L.x, L.y, 0), s = P.createIsing(g, rng);
+    const T = 1.5, h = 0.5; for (let i = 0; i < 60; i++) s.sweep(T, h);
+    let acc = 0, n = 400; for (let i = 0; i < n; i++) { s.sweep(T, h); acc += s.m(); }
+    const sim = acc / n, th = Math.tanh(h / T);
+    check('lone bird = paramagnet, m = tanh(h/T)', Math.abs(sim - th) < 0.012, 'simulated ' + f(sim) + ', theory ' + f(th));
+  })();
+
+  // 4. Fully connected flock: mean-field theory is exact as N grows (G&T Sec. 5.10.5).
+  (function () {
+    const N = 200, q = 3, rng = P.mulberry32(2), L = P.flockLayout(N, rng), g = P.buildGraph(L.x, L.y, N - 1), s = P.createIsing(g, rng);
+    const J = q / (N - 1);
+    [[4.0, 0.5, 0.025], [2.0, 0.0, 0.03], [2.6, 0.1, 0.03]].forEach(function (c) {
+      const T = c[0], h = c[1];
+      s.setAll(1); for (let i = 0; i < 100; i++) s.sweep(T, h, J);
+      let acc = 0, n = 500; for (let i = 0; i < n; i++) { s.sweep(T, h, J); acc += Math.abs(s.m()); }
+      const sim = acc / n, mf = Math.abs(P.meanFieldM(T, q, h));
+      check('complete graph N=200 matches mean field (T=' + T + ', h=' + h + ')', Math.abs(sim - mf) < c[2], 'simulated ' + f(sim) + ', mean-field ' + f(mf));
+    });
+  })();
+
+  // 5. CLT / random walk: after n nights mean = n m, variance = n (1 - m^2).
+  (function () {
+    const rng = P.mulberry32(3), m = P.loneM(1.2, 0.4), n = 100, w = P.walkStats(n, m, 6000, rng);
+    check('walk mean = n m', Math.abs(w.mean - n * m) < 0.7, 'simulated ' + f(w.mean, 2) + ', theory ' + f(n * m, 2));
+    check('walk variance = n (1 - m^2)', Math.abs(w.variance / (n * (1 - m * m)) - 1) < 0.06, 'simulated ' + f(w.variance, 2) + ', theory ' + f(n * (1 - m * m), 2));
+  })();
+
+  // 6. The real flock graph: where does chi peak compared with the mean-field Tc = q?
+  (function () {
+    const N = 500, k = 6, rng = P.mulberry32(4), L = P.flockLayout(N, rng), g = P.buildGraph(L.x, L.y, k), s = P.createIsing(g, rng), q = g.meanDegree;
+    info('flock graph: N=' + N + ', k=' + k + ', mean degree q = ' + f(q, 3) + ' (mean-field Tc = ' + f(q, 3) + ' J)');
+    s.setAll(1);
+    let best = { T: 0, chi: -1 }, row = [];
+    for (let T = 0.6; T <= 7.5 + 1e-9; T += 0.3) {
+      for (let i = 0; i < 120; i++) s.sweep(T, 0);
+      let a1 = 0, a2 = 0, n = 300;
+      for (let i = 0; i < n; i++) { s.sweep(T, 0); const x = Math.abs(s.m()); a1 += x; a2 += x * x; }
+      a1 /= n; a2 /= n;
+      const chi = N * (a2 - a1 * a1) / T;
+      row.push('T=' + f(T, 1) + ' |m|=' + f(a1, 2) + ' chi=' + f(chi, 1));
+      if (chi > best.chi) best = { T: T, chi: chi };
+    }
+    info(row.join('<br>'));
+    check('simulated chi peaks below mean-field Tc (correlations lower Tc)', best.T < q - 0.5, 'peak at T = ' + f(best.T, 1) + ', chi = ' + f(best.chi, 1) + '; mean-field Tc = ' + f(q, 2));
+    const hot = row.length ? parseFloat(row[row.length - 1].split('chi=')[1]) : 0;
+    check('simulated chi peak is finite and well above the hot tail', best.chi > 3 * hot && best.chi < 200, 'chi_max = ' + f(best.chi, 1) + ', chi at T=7.5 = ' + f(hot, 1));
+  })();
+
+  // 7. Metastability: a cold flock holds its heading after the cue reverses; a hot one follows quickly.
+  (function () {
+    const N = 500, k = 6, rng = P.mulberry32(5), L = P.flockLayout(N, rng), g = P.buildGraph(L.x, L.y, k), s = P.createIsing(g, rng);
+    [[1.5, 0.3], [2.5, 0.3], [4.5, 0.3]].forEach(function (c) {
+      const T = c[0], h = c[1];
+      s.setAll(1); for (let i = 0; i < 100; i++) s.sweep(T, h);
+      const before = s.m(); let flipAt = -1;
+      for (let i = 1; i <= 2000; i++) { s.sweep(T, -h); if (flipAt < 0 && s.m() < 0) { flipAt = i; break; } }
+      info('cue reverses at T=' + T + ': m before = ' + f(before, 2) + ', m turns negative after ' + (flipAt < 0 ? '> 2000' : flipAt) + ' nights');
+    });
+  })();
+
+  // 8. Act 1: radical-pair yield table against independent Python values (Liouville-space solver).
+  (function () {
+    let worst = 0;
+    window.YieldTable.checks.forEach(function (c) { worst = Math.max(worst, Math.abs(P.yieldPhi(c.theta, c.B) - c.phi)); });
+    check('yield series reproduces independent Python values', worst < 5e-5, 'worst error ' + worst.toExponential(2) + ' over ' + window.YieldTable.checks.length + ' points');
+    let sym = 0; [20, 31, 50, 62].forEach(function (B) { for (let t = 0; t <= 90; t += 5) sym = Math.max(sym, Math.abs(P.yieldPhi(t, B) - P.yieldPhi(180 - t, B))); });
+    check('yield is polarity-blind: Phi(theta) = Phi(180 - theta)', sym < 1e-9, 'worst difference ' + sym.toExponential(2));
+    const t = 40, B = 50, hh = 0.05, num = (P.yieldPhi(t + hh, B) - P.yieldPhi(t - hh, B)) / (2 * hh * Math.PI / 180), an = P.yieldDPhi(t, B);
+    check('analytic dPhi/dtheta matches finite difference', Math.abs(num / an - 1) < 1e-4, 'numeric ' + f(num, 5) + ', analytic ' + f(an, 5));
+    const lo = P.yieldPhi(0, 50), hi = P.yieldPhi(90, 50);
+    info('yield at 50 uT: Phi(0 deg) = ' + f(lo, 4) + ', Phi(90 deg) = ' + f(hi, 4) + ', angle average = ' + f(P.yieldMean(50), 4));
+    check('dip angle to axis angle: dip 63.43 and upright axis gives 26.57 deg', Math.abs(P.fieldAxisAngleDeg(P.dipAngleDeg(45), 0) - 26.565) < 1e-2, f(P.fieldAxisAngleDeg(P.dipAngleDeg(45), 0), 3));
+    check('tilting the axis 30 deg poleward at dip 63.43 gives 56.57 deg', Math.abs(P.fieldAxisAngleDeg(63.4349, 30) - 56.565) < 1e-2, f(P.fieldAxisAngleDeg(63.4349, 30), 3));
+    check('at the pole an upright axis is parallel to the field', P.fieldAxisAngleDeg(90, 0) === 0, 'angle ' + P.fieldAxisAngleDeg(90, 0) + ' deg');
+    check('at the equator an upright axis is perpendicular to the field', P.fieldAxisAngleDeg(0, 0) === 90, 'angle ' + P.fieldAxisAngleDeg(0, 0) + ' deg');
+    check('dipole field strength at 45N is about 49 uT', Math.abs(P.fieldStrengthUT(45) - 49.0) < 0.1, f(P.fieldStrengthUT(45), 2) + ' uT');
+  })();
+
+  // 9. Act 1: heading error from counting N singlet products (binomial) and propagating through Phi(theta).
+  (function () {
+    const th = 40, B = 50, phi = P.yieldPhi(th, B), dphi = P.yieldDPhi(th, B);
+    const e1 = P.headingError(phi, dphi, 1e4), e2 = P.headingError(phi, dphi, 1e6);
+    check('heading error falls as 1/sqrt(N)', Math.abs(e1 / e2 - 10) < 1e-9, 'sigma(1e4) = ' + f(e1 * 180 / Math.PI, 3) + ' deg, sigma(1e6) = ' + f(e2 * 180 / Math.PI, 3) + ' deg');
+    // Monte Carlo: draw N Bernoulli outcomes, estimate p, invert Phi on [0, 90] by bisection, measure the spread of the angle.
+    const rng = P.mulberry32(11), N = 4000, trials = 3000; let s1 = 0, s2 = 0;
+    for (let t = 0; t < trials; t++) {
+      let c = 0; for (let i = 0; i < N; i++) if (rng() < phi) c++;
+      const p = c / N; let a = 0, b = 90;
+      for (let it = 0; it < 40; it++) { const m = (a + b) / 2; if (P.yieldPhi(m, B) > p) a = m; else b = m; }
+      const est = ((a + b) / 2) * Math.PI / 180; s1 += est; s2 += est * est;
+    }
+    const mean = s1 / trials, sd = Math.sqrt(s2 / trials - mean * mean), pred = P.headingError(phi, dphi, N);
+    check('simulated angle estimates have the predicted spread', Math.abs(sd / pred - 1) < 0.08, 'simulated ' + f(sd * 180 / Math.PI, 3) + ' deg, predicted ' + f(pred * 180 / Math.PI, 3) + ' deg');
+    const blind = P.headingError(P.yieldPhi(90, B), P.yieldDPhi(90, B), 1e6);
+    check('compass is blind when the field is perpendicular to the axis', blind === P.SIGMA_MAX, 'error at 90 deg capped at ' + f(blind, 2) + ' rad');
+  })();
+
+  // 10. Act 2: random walk of heading errors.
+  (function () {
+    const rng = P.mulberry32(12), z = P.normalSampler(rng), n = 40, sigma = 0.4, trials = 20000, w = 1.5;
+    let sy = 0, syy = 0, sc = 0, sxx = 0, sx = 0;
+    const hitCount = {}; const ws = [1.5, 3, 6]; ws.forEach(function (ww) { hitCount[ww] = 0; });
+    for (let t = 0; t < trials; t++) {
+      let x = 0, y = 0; for (let i = 0; i < n; i++) { const e = sigma * z(); y += Math.sin(e); x += Math.cos(e); }
+      sy += y; syy += y * y; sc += x; sx += x; sxx += x * x;
+      ws.forEach(function (ww) { if ((x - n) * (x - n) + y * y <= ww * ww) hitCount[ww]++; });
+    }
+    const mean = sy / trials, v = syy / trials - mean * mean, pc = sc / (trials * n), mxx = sx / trials, vx = sxx / trials - mxx * mxx;
+    const e2 = Math.exp(-2 * sigma * sigma), m1 = Math.exp(-sigma * sigma / 2), vxTh = n * ((1 + e2) / 2 - m1 * m1);
+    check('lateral variance = n (1 - exp(-2 sigma^2))/2', Math.abs(v / P.lateralVariance(n, sigma) - 1) < 0.03, 'simulated ' + f(v, 3) + ', theory ' + f(P.lateralVariance(n, sigma), 3));
+    check('forward variance = n [(1 + exp(-2 sigma^2))/2 - exp(-sigma^2)]', Math.abs(vx / vxTh - 1) < 0.04, 'simulated ' + f(vx, 4) + ', theory ' + f(vxTh, 4));
+    check('progress per night = exp(-sigma^2/2)', Math.abs(pc - P.progressPerNight(sigma)) < 0.002, 'simulated ' + f(pc, 4) + ', theory ' + f(P.progressPerNight(sigma), 4));
+    ws.forEach(function (ww) {
+      const hp = P.diskHitProbability(n, sigma, ww);
+      check('on-target probability within 4 points of the Gaussian theory at 40 nights (w = ' + ww + ')', Math.abs(hitCount[ww] / trials - hp) < 0.04, 'simulated ' + f(hitCount[ww] / trials, 4) + ', theory ' + f(hp, 4));
+    });
+    // The Gaussian (central limit) approximation improves with journey length: check at 160 nights.
+    (function () {
+      const nn = 160, ss = 0.2, ww = 3.3, tr = 20000; let hit = 0;
+      for (let t = 0; t < tr; t++) { let x = 0, y = 0; for (let i = 0; i < nn; i++) { const e = ss * z(); y += Math.sin(e); x += Math.cos(e); } if ((x - nn) * (x - nn) + y * y <= ww * ww) hit++; }
+      const th = P.diskHitProbability(nn, ss, ww);
+      check('Gaussian theory improves at 160 nights (within 2 points)', Math.abs(hit / tr - th) < 0.02, 'simulated ' + f(hit / tr, 4) + ', theory ' + f(th, 4));
+    })();
+    check('a useless compass (sigma = 180 deg) almost never reaches the goal', P.diskHitProbability(40, Math.PI, 3) < 0.01, 'P = ' + f(P.diskHitProbability(40, Math.PI, 3), 5));
+    check('a very good compass (sigma = 1 deg) always does', P.diskHitProbability(40, 0.01745, 1) > 0.99, 'P = ' + f(P.diskHitProbability(40, 0.01745, 1), 5));
+    check('erf(1) = 0.842701', Math.abs(P.erf(1) - 0.8427007929) < 2e-7, f(P.erf(1), 7));
+    check('equivalent sigma inverts progress per night', Math.abs(P.equivalentSigma(P.progressPerNight(1.1)) - 1.1) < 1e-12, f(P.equivalentSigma(P.progressPerNight(1.1)), 6));
+  })();
+
+  // ---- Guided scene: storm -> compass -> flock ----
+  (function () {
+    const deg = 180 / Math.PI;
+    const th = P.bestAngleDeg(49);
+    check('best reading angle is inside the sensitive range', th > 10 && th < 80, 'theta* = ' + f(th, 1) + ' deg at 49 uT');
+    check('storm 0 means no disturbance, storm 1 means 99%', P.stormToDisturbance(0) === 0 && Math.abs(P.stormToDisturbance(1) - 0.99) < 1e-12, 'd(0) = ' + P.stormToDisturbance(0) + ', d(1) = ' + f(P.stormToDisturbance(1), 4));
+    let prev = 0, mono = true;
+    for (let s = 0; s <= 1.0001; s += 0.1) { const e = P.compassSigma(49, P.stormToDisturbance(s), 1e4); if (e < prev - 1e-12) mono = false; prev = e; }
+    check('heading error grows monotonically with the storm', mono, 'sigma(0) = ' + f(P.compassSigma(49, 0, 1e4) * deg, 2) + ' deg, sigma(1) = ' + f(P.compassSigma(49, P.stormToDisturbance(1), 1e4) * deg, 1) + ' deg');
+    check('heading error stays below the cap', P.compassSigma(49, 0.9999, 1e4) <= P.SIGMA_MAX + 1e-12, 'capped at ' + f(P.SIGMA_MAX, 2) + ' rad');
+    const c = P.cueFromSigma(0.5);
+    check('cue round trip: tanh(h/T) = exp(-sigma^2/2)', Math.abs(Math.tanh(c.hOverT) - Math.exp(-0.125)) < 1e-12, 'm1 = ' + f(c.m1, 4) + ', h/T = ' + f(c.hOverT, 4));
+    // Coupled flock vs lone birds at a strong cue and at a weak cue.
+    const rng = P.mulberry32(5), lay = P.flockLayout(500, rng, 2), g = P.buildGraph(lay.x, lay.y, 4);
+    function run(J, hOverT, T) {
+      const I = P.createIsing(g, P.mulberry32(11)); I.setAll(-1);
+      for (let i = 0; i < 300; i++) I.sweep(T, hOverT * T, J);
+      let a = 0, n = 0; for (let i = 0; i < 200; i++) { I.sweep(T, hOverT * T, J); a += I.m(); n++; } return a / n;
+    }
+    const weak = P.cueFromSigma(1.2).hOverT, strong = P.cueFromSigma(0.05).hOverT;
+    const mLoneW = run(0, weak, 3.2), mCoupW = run(1, weak, 3.2);
+    check('lone birds follow tanh(h/T) at a weak cue', Math.abs(mLoneW - Math.tanh(weak)) < 0.06, 'simulated ' + f(mLoneW, 3) + ', theory ' + f(Math.tanh(weak), 3));
+    check('neighbors amplify a weak cue', mCoupW > mLoneW + 0.1, 'coupled ' + f(mCoupW, 3) + ' vs lone ' + f(mLoneW, 3));
+    const mLoneS = run(0, strong, 3.2), mCoupS = run(1, strong, 3.2);
+    check('both flocks align at a strong cue', mLoneS > 0.9 && mCoupS > 0.9, 'lone ' + f(mLoneS, 3) + ', coupled ' + f(mCoupS, 3));
+    const I2 = P.createIsing(g, P.mulberry32(3)); I2.resample(0.8);
+    check('resample draws independent birds with probability p', Math.abs(I2.m() - 0.6) < 0.1, 'm = ' + f(I2.m(), 3) + ', expected 0.6');
+  })();
+
+  // ---- Moving birds ----
+  (function () {
+    // neighbor search by insertion must equal a plain sort
+    const r = P.mulberry32(21), n = 60, x = new Float64Array(n), y = new Float64Array(n);
+    for (let i = 0; i < n; i++) { x[i] = r() * 10; y[i] = r() * 10; }
+    const g = P.buildGraph(x, y, 4);
+    let ok = true;
+    for (let i = 0; i < n; i++) {
+      const ord = []; for (let j = 0; j < n; j++) if (j !== i) ord.push(j);
+      ord.sort(function (a, b) { return (x[a] - x[i]) ** 2 + (y[a] - y[i]) ** 2 - (x[b] - x[i]) ** 2 - (y[b] - y[i]) ** 2; });
+      const have = new Set(); for (let e = g.off[i]; e < g.off[i + 1]; e++) have.add(g.list[e]);
+      for (let k = 0; k < 4; k++) if (!have.has(ord[k])) ok = false;
+    }
+    check('k nearest neighbors found by insertion match a full sort', ok, 'n = 60, k = 4');
+    // setGraph swaps the neighbor list: a bird whose neighbors are all up now follows them
+    const gc = P.buildGraph(new Float64Array([0, 1, 2]), new Float64Array([0, 0, 0]), 1);
+    const I = P.createIsing(gc, P.mulberry32(1)); I.setAll(1);
+    const gd = P.buildGraph(new Float64Array([0, 1, 9]), new Float64Array([0, 0, 0]), 1);
+    I.setGraph(gd); let moved = 0; for (let i = 0; i < 20; i++) { I.sweep(0.01, 0, 1); moved += I.m() === 1 ? 0 : 1; }
+    check('setGraph accepts a new neighbor list and the all-up state stays stable at low T', moved === 0, 'm = ' + I.m());
+    // the moving flock
+    const lay = P.flockLayout(450, P.mulberry32(5), 2.1);
+    function run(uf) {
+      const mo = P.createMotion(lay.x, lay.y, P.mulberry32(8)), u = new Float32Array(450); let gr = P.buildGraph(mo.x, mo.y, 6);
+      for (let st = 0; st < 1200; st++) { if (st % 6 === 0) uf(u, mo); if (st % 4 === 0) gr = P.buildGraph(mo.x, mo.y, 6); mo.step(gr, u, 0.03); }
+      let mx = 0, my = 0, maxR = 0, minNN = 1e9, lonely = 0;
+      for (let i = 0; i < 450; i++) { mx += mo.x[i]; my += mo.y[i]; maxR = Math.max(maxR, Math.hypot(mo.x[i], mo.y[i])); }
+      for (let i = 0; i < 450; i++) { let nn = 1e9; for (let j = 0; j < 450; j++) if (j !== i) nn = Math.min(nn, Math.hypot(mo.x[i] - mo.x[j], mo.y[i] - mo.y[j])); minNN = Math.min(minNN, nn); if (nn > 2) lonely++; }
+      return { c: Math.hypot(mx, my) / 450, maxR: maxR, minNN: minNN, deg: gr.meanDegree, lonely: lonely };
+    }
+    const rr = P.mulberry32(3);
+    const a = run(function (u) { u.fill(1); }), b = run(function (u) { for (let i = 0; i < u.length; i++) u[i] = rr() < 0.5 ? 1 : -1; });
+    check('moving flock stays centred on the camera', a.c < 1e-9 && b.c < 1e-9, 'centroid offset ' + a.c.toExponential(1));
+    check('ordered flock stays in one piece', a.maxR < 22 && a.lonely === 0, 'farthest bird ' + f(a.maxR, 1) + ' spacings from the centre, ' + a.lonely + ' birds cut off');
+    check('flock of random choices also stays in one piece', b.maxR < 22 && b.lonely === 0, 'farthest bird ' + f(b.maxR, 1) + ', ' + b.lonely + ' birds cut off');
+    check('birds do not pile on top of each other', a.minNN > 0.2 && b.minNN > 0.15, 'closest pair ' + f(Math.min(a.minNN, b.minNN), 2) + ' spacings');
+    check('neighbor network keeps about 6 to 7 links per bird as the flock moves', a.deg > 6 && a.deg < 7.6 && b.deg > 6 && b.deg < 7.6, 'mean degree ' + f(a.deg, 2) + ' ordered, ' + f(b.deg, 2) + ' random');
+    const sp = run(function (u, mo) { for (let i = 0; i < u.length; i++) u[i] = mo.x[i] > 0 ? 1 : -1; });
+    check('a flock whose two halves want opposite ways pulls apart', sp.maxR > 20, 'farthest bird ' + f(sp.maxR, 1) + ' spacings');
+  })();
+
+  (function () {
+    // calibrated radical pairs
+    const deg = 180 / Math.PI, A = P.ANCHOR, sw = function (id) { return P.sensorKappa(id, A.B) * P.ourSwing(A.B); };
+    check('sensor swings match Hiscock Table 1', Math.abs(sw('trp14') - 1.27e-3) < 1e-9 && Math.abs(sw('trp27') - 9.77e-5) < 1e-10 && Math.abs(sw('asc') - 6.66e-2) < 1e-8, 'trp14 ' + sw('trp14').toExponential(2) + ', trp27 ' + sw('trp27').toExponential(2) + ', asc ' + sw('asc').toExponential(2));
+    const s1 = P.sensorSigma(A.sensor, A.B, 0, A.N) * deg;
+    check('anchor reproduces the 26 degree error at N = 1000', Math.abs(s1 - 26) < 0.05, 'sigma = ' + s1.toFixed(2) + ' deg');
+    const s2 = P.sensorSigma(A.sensor, A.B, 0, 4 * A.N) * deg;
+    check('error falls as 1/sqrt(N)', Math.abs(s2 / s1 - 0.5) < 0.01, 'ratio for 4x photons = ' + (s2 / s1).toFixed(3));
+    check('better radical pairs give smaller errors (flavin-ascorbate < 14 spins < 27 spins)', P.sensorSigma('asc', A.B, 0, 1e3) < P.sensorSigma('trp14', A.B, 0, 1e3) && P.sensorSigma('trp14', A.B, 0, 1e3) < P.sensorSigma('trp27', A.B, 0, 1e3), 'asc ' + (P.sensorSigma('asc', A.B, 0, 1e3) * deg).toFixed(2) + ', trp14 ' + (P.sensorSigma('trp14', A.B, 0, 1e3) * deg).toFixed(1) + ', trp27 ' + (P.sensorSigma('trp27', A.B, 0, 1e3) * deg).toFixed(0) + ' deg');
+    let mono = true, prev = -1; for (let s = 0; s <= 1.0001; s += 0.1) { const e = P.sensorSigma('trp14', A.B, P.rfNoiseToDisturbance(s, 'trp14'), P.N_REF); if (e < prev - 1e-12) mono = false; prev = e; }
+    check('radio-frequency noise raises the error monotonically', mono, 'default pair at N = 1e4: ' + (P.sensorSigma('trp14', A.B, 0, P.N_REF) * deg).toFixed(1) + ' deg quiet, ' + (P.sensorSigma('trp14', A.B, P.rfNoiseToDisturbance(1, 'trp14'), P.N_REF) * deg).toFixed(0) + ' deg at 100%');
+    const ids = ['trp14', 'asc', 'ideal'].every(function (id) { return P.sensorSigma(id, A.B, P.rfNoiseToDisturbance(1, id), P.N_REF) > 1.7; });
+    check('100% noise jams every working radical pair', ids, 'sigma >= 97 deg for each');
+  })();
+
+  const out = document.getElementById('out');
+  out.innerHTML = lines.join('\n') + '\n\n' + (fails === 0 ? '<span class="pass">ALL CHECKS PASSED</span>' : '<span class="fail">' + fails + ' CHECK(S) FAILED</span>');
+  document.title = fails === 0 ? 'TESTS PASS' : 'TESTS FAIL ' + fails;
+})();
+</script>
+</body>
+</html>

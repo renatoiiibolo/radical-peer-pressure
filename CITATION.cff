@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this demonstration, please cite it as below."
+title: "Radical Peer Pressure: how a flock finds north in radio noise"
+type: software
+abstract: >-
+  An interactive demonstration of how radio-frequency noise blurs a bird's
+  radical-pair magnetic compass and how neighbors who copy each other, as in
+  an Ising magnet, restore the flock's heading.
+authors:
+  - family-names: Bolo
+    given-names: Renato III Fernan
+  - family-names: Gaddi
+    given-names: Abraham Joel
+  - family-names: Lagdan
+    given-names: Miel Gabriel
+  - family-names: Martinito
+    given-names: Crisleo John II
+  - family-names: Urquico
+    given-names: Venessa Joy
+  - family-names: Vanzuela
+    given-names: Chariz
+repository-code: "https://github.com/renatoiiibolo/radical-peer-pressure"
+url: "https://renatoiiibolo.github.io/radical-peer-pressure/"
+license: MIT
+keywords:
+  - statistical physics
+  - Ising model
+  - magnetoreception
+  - radical pair
+  - bird migration
+  - education
