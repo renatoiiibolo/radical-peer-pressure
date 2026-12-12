@@ -80,7 +80,7 @@ python3 make_yield_table.py
 - B. Leberecht et al. (2022), Broadband 75-85 MHz radiofrequency fields disrupt magnetic compass orientation in night-migratory songbirds consistent with a flavin-based radical pair magnetoreceptor, Journal of Comparative Physiology A 208, 97. https://doi.org/10.1007/s00359-021-01537-8
 - M. Procopio and T. Ritz (2016), Inhomogeneous ensembles of radical pairs in chemical compasses, Scientific Reports 6, 35443. https://doi.org/10.1038/srep35443
 - W. Bialek et al. (2012), Statistical mechanics for natural flocks of birds, PNAS 109, 4786 (preprint 2011, arXiv:1107.0604). https://doi.org/10.1073/pnas.1118633109
-- V. N. Binhi (2017), Restrictions on the dynamic growth of navigation accuracy in groups of animals, arXiv:1702.00590.
+- V. N. Binhi (2018), A limit in the dynamic increase in the accuracy of group migration, BioSystems 166, 19. https://doi.org/10.1016/j.biosystems.2018.02.003
 - H. Gould and J. Tobochnik, Statistical and Thermal Physics (2010).
 
 We found no earlier study that connects radical-pair counting noise to a heading error and then to the response of an Ising flock. Our search was not exhaustive, so treat that as "we did not find one".
