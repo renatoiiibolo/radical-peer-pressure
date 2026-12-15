@@ -265,36 +265,62 @@
     g.setLineDash([]);
     g.lineDashOffset = 0;
   }
+  // Each bird is drawn in side view and flies: a tapered body with a head and tail, and two wings that beat up and down.
+  // The beat has an upstroke and a downstroke (the wing sweeps back and folds on the way up), and the body bobs with it.
+  // Every bird has its own wingbeat rate and phase, so the flock never beats in step, and a few birds glide with their wings
+  // held out. Each bird also jitters in position and heading from three sines of different speeds. None of this moves the
+  // underlying Ising lattice. With reduced motion set, the jitter is a quarter as large and the wings beat at half speed.
   function drawBirds(t, dt) {
-    const g = ctx, s = ising.s, fx = W / 2, fy = H * 0.46 + 4 * Math.sin(t * 0.8), wob = 0.1 * sc, L = birdL;
+    const g = ctx, s = ising.s, fx = W / 2, fy = H * 0.46 + 4 * Math.sin(t * 0.8), L = birdL * 0.9;
+    const jit = reduceMotion ? 0.25 : 1, wob = 0.3 * sc * jit, turn = 0.2 * jit, rate = reduceMotion ? 0.5 : 1;
     const zoom = state.moving ? 1.25 : 1, k = Math.min(1, dt * 7), PX = state.moving ? motion.x : layout.x, PY = state.moving ? motion.y : layout.y;
     for (let i = 0; i < NB; i++) U[i] += (s[i] - U[i]) * k;
     const cols = [C.pole, '#dfe6ff', C.equa];
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
     for (let b = 0; b < 3; b++) {
       g.globalCompositeOperation = 'source-over';
-      g.beginPath();
-      const streak = new Path2D();
+      const wings = new Path2D(), body = new Path2D(), streak = new Path2D();
       for (let i = 0; i < NB; i++) {
         const u = U[i], bk = u > 0.33 ? 0 : (u < -0.33 ? 2 : 1);
         if (bk !== b) continue;
-        const phi = (1 - u) * 1.5708, dx = Math.cos(phi), dy = -Math.sin(phi), nx = -dy, ny = dx;
-        const x = fx + PX[i] * sc * zoom + wob * Math.sin(t * 0.9 + ph1[i]), y = fy + PY[i] * sc * zoom + wob * Math.sin(t * 1.2 + ph2[i]);
-        const w = L * (0.5 + 0.2 * Math.sin(t * 8 + ph3[i]));
-        g.moveTo(x + dx * L, y + dy * L);
-        g.lineTo(x - dx * 0.7 * L + nx * w, y - dy * 0.7 * L + ny * w);
-        g.lineTo(x - dx * 0.2 * L, y - dy * 0.2 * L);
-        g.lineTo(x - dx * 0.7 * L - nx * w, y - dy * 0.7 * L - ny * w);
-        g.closePath();
-        streak.moveTo(x - dx * 0.9 * L, y - dy * 0.9 * L);
-        streak.lineTo(x - dx * 3.2 * L, y - dy * 3.2 * L);
+        const p1 = ph1[i], p2 = ph2[i], p3 = ph3[i];
+        const phi = (1 - u) * 1.5708 + turn * (Math.sin(t * 3.1 + p2) + 0.5 * Math.sin(t * 7.3 + p1)), hx = Math.cos(phi), hy = -Math.sin(phi);
+        // up is the screen-up direction perpendicular to the heading, so every bird is seen from the side
+        let ux = -hy, uy = hx;
+        if (uy > 0) { ux = -ux; uy = -uy; }
+        const beat = t * (9 + 3 * Math.sin(p1)) * rate + p3;       // each bird beats at its own rate (6 to 12 rad/s)
+        const glide = Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0;       // now and then a bird glides with wings held out
+        const f = glide ? 0.25 : Math.sin(beat);                   // +1 top of the upstroke, -1 bottom of the downstroke
+        const bob = 0.12 * L * f;                                  // the body rises as the wings come down
+        const x = fx + PX[i] * sc * zoom + wob * (Math.sin(t * 0.9 + p1) + 0.6 * Math.sin(t * 2.3 + 1.7 * p2) + 0.4 * Math.sin(t * 5.1 + p3)) - ux * bob;
+        const y = fy + PY[i] * sc * zoom + wob * (Math.sin(t * 1.2 + p2) + 0.6 * Math.sin(t * 2.9 + 1.3 * p3) + 0.4 * Math.sin(t * 4.7 + p1)) - uy * bob;
+        const sx = x + hx * 0.15 * L, sy = y + hy * 0.15 * L;     // shoulder, where the wings attach
+        // two wings (near and far), the far one a little shorter and behind in phase so the pair reads as two
+        for (let w = 0; w < 2; w++) {
+          const ff = w ? (glide ? 0.2 : Math.sin(beat - 0.5)) : f;
+          const gam = 0.3 + 1.1 * ff, wl = (w ? 0.8 : 0.95) * L;    // wing angle from straight back, and wing length
+          const dv = -Math.cos(gam), uv = Math.sin(gam);            // tip direction: backward and up (negative uv is below the body)
+          const ex = sx + (hx * dv + ux * uv) * wl, ey = sy + (hy * dv + uy * uv) * wl;
+          const bow = 0.2 * wl;                                      // the wing arches upward
+          wings.moveTo(sx, sy);
+          wings.quadraticCurveTo((sx + ex) / 2 + (ux * 0.8 + hx * 0.2) * bow, (sy + ey) / 2 + (uy * 0.8 + hy * 0.2) * bow, ex, ey);
+        }
+        body.moveTo(x + hx * 0.9 * L, y + hy * 0.9 * L);                        // head
+        body.lineTo(x - hx * 0.5 * L, y - hy * 0.5 * L);                        // tail root
+        body.lineTo(x - hx * 0.85 * L + ux * 0.1 * L * f, y - hy * 0.85 * L + uy * 0.1 * L * f);   // tail tip, flicks with the beat
+        streak.moveTo(x - hx * 1.0 * L, y - hy * 1.0 * L);
+        streak.lineTo(x - hx * 3.2 * L, y - hy * 3.2 * L);
       }
+      g.strokeStyle = cols[b];
       g.globalAlpha = 0.95;
-      g.fillStyle = cols[b];
-      g.fill();
+      g.lineWidth = Math.max(1, 0.2 * L);
+      g.stroke(wings);
+      g.lineWidth = Math.max(1.5, 0.34 * L);
+      g.stroke(body);
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = 0.16;
       g.lineWidth = 1.2;
-      g.strokeStyle = cols[b];
       g.stroke(streak);
     }
     g.globalCompositeOperation = 'source-over';
