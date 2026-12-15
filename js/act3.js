@@ -260,36 +260,18 @@
     fg.globalCompositeOperation = 'destination-out';
     fg.fillStyle = 'rgba(0,0,0,' + (state.trails ? 0.2 : 1) + ')';
     fg.fillRect(0, 0, W, H);
-    const s = ising.s, N = state.N, wob = 0.12 * sc, L = birdL * 0.8;
+    // cartoon birds, as in the scene: poleward birds fly up the screen and equatorward birds fly down
+    const s = ising.s, N = state.N, wob = 0.25 * sc, L = birdL * 0.95, big = L >= 5;
     for (let pass = 0; pass < 2; pass++) {
-      const sgn = pass === 0 ? 1 : -1, dir = sgn > 0 ? -1 : 1;
-      fg.globalCompositeOperation = 'source-over';
-      fg.beginPath();
+      const sgn = pass === 0 ? 1 : -1, set = S.birdSet();
       for (let i = 0; i < N; i++) {
         if (s[i] !== sgn) continue;
-        const x = bx[i] + wob * Math.sin(t * 0.9 + ph1[i]), y = by[i] + wob * Math.sin(t * 1.2 + ph2[i]);
-        const w = L * (0.52 + 0.2 * Math.sin(t * 8 + ph3[i]));
-        fg.moveTo(x, y + dir * L);
-        fg.lineTo(x + w, y - dir * 0.7 * L);
-        fg.lineTo(x, y - dir * 0.2 * L);
-        fg.lineTo(x - w, y - dir * 0.7 * L);
-        fg.closePath();
+        const p1 = ph1[i], p2 = ph2[i], p3 = ph3[i];
+        const x = bx[i] + wob * (Math.sin(t * 0.9 + p1) + 0.6 * Math.sin(t * 2.3 + 1.7 * p2)), y = by[i] + wob * (Math.sin(t * 1.2 + p2) + 0.6 * Math.sin(t * 2.9 + 1.3 * p3));
+        const turn = 0.2 * (Math.sin(t * 3.1 + p2) + 0.5 * Math.sin(t * 7.3 + p1)), phi = (sgn > 0 ? 1.5708 : -1.5708) + turn;
+        S.addBird(set, x, y, Math.cos(phi), -Math.sin(phi), L, t * (9 + 3 * Math.sin(p1)) + p3, Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0, big);
       }
-      fg.globalAlpha = 0.95;
-      fg.fillStyle = sgn > 0 ? C.pole : C.equa;
-      fg.fill();
-      fg.globalCompositeOperation = 'lighter';
-      fg.beginPath();
-      for (let i = 0; i < N; i++) {
-        if (s[i] !== sgn) continue;
-        const x = bx[i] + wob * Math.sin(t * 0.9 + ph1[i]), y = by[i] + wob * Math.sin(t * 1.2 + ph2[i]);
-        fg.moveTo(x, y - dir * 0.9 * L);
-        fg.lineTo(x, y - dir * 3.1 * L);
-      }
-      fg.globalAlpha = 0.18;
-      fg.lineWidth = 1.2;
-      fg.strokeStyle = sgn > 0 ? C.pole : C.equa;
-      fg.stroke();
+      S.paintBirds(fg, set, sgn > 0 ? C.pole : C.equa, L, big);
     }
     fg.globalAlpha = 1;
     fg.globalCompositeOperation = 'source-over';

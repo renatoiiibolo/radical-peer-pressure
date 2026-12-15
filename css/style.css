@@ -37,9 +37,9 @@ h2 { font-size: 28px; margin-bottom: 14px; }
 .hud-lat b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .hud-lat canvas { position: static; width: 52px; height: 52px; }
 .legend { right: 64px; top: 12px; display: flex; gap: 14px; font-size: 12px; color: var(--dim); }
-.legend i { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; margin-right: 6px; vertical-align: 1px; }
-.legend .up i { border-bottom: 10px solid var(--pole); }
-.legend .dn i { border-top: 10px solid var(--equa); }
+.legend i { display: inline-block; width: 18px; height: 12px; margin-right: 6px; vertical-align: -2px; background: no-repeat center / contain; }
+.legend .up i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 24'%3E%3Cg stroke='%23070b19' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M9 13 L2 9 L10 12Z' fill='%23ffbf47'/%3E%3Cellipse cx='16' cy='14' rx='9' ry='5.5' fill='%23ffbf47'/%3E%3Ccircle cx='25' cy='11.5' r='4.2' fill='%23ffbf47'/%3E%3Cpath d='M28.5 10.5 L34 12 L28.5 13.8Z' fill='%23fff1c9'/%3E%3Cpath d='M14 12 Q17 3 26 1 Q22 9 17 13Z' fill='%23ffbf47'/%3E%3C/g%3E%3Ccircle cx='26' cy='10.6' r='1' fill='%23070b19'/%3E%3C/svg%3E"); }
+.legend .dn i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 24'%3E%3Cg transform='translate(36 0) scale(-1 1)' stroke='%23070b19' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='M9 13 L2 9 L10 12Z' fill='%2346c2ff'/%3E%3Cellipse cx='16' cy='14' rx='9' ry='5.5' fill='%2346c2ff'/%3E%3Ccircle cx='25' cy='11.5' r='4.2' fill='%2346c2ff'/%3E%3Cpath d='M28.5 10.5 L34 12 L28.5 13.8Z' fill='%23fff1c9'/%3E%3Cpath d='M14 12 Q17 3 26 1 Q22 9 17 13Z' fill='%2346c2ff'/%3E%3C/g%3E%3Ccircle cx='10' cy='10.6' r='1' fill='%23070b19'/%3E%3C/svg%3E"); }
 .banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; background: rgba(7, 11, 25, 0.86); border: 1px solid var(--pole); border-radius: 12px; padding: 14px 20px; max-width: 80%; display: none; pointer-events: none; }
 .banner.on { display: block; }
 .banner .t { font-family: var(--font-display); font-size: 24px; color: var(--pole); }

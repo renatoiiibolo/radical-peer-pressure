@@ -139,5 +139,85 @@
     if (hot && hot.ready) hot.ready(go);
     else go(hot && hot.data ? hot.data : {});
   };
+
+  // Cartoon birds, shared by the scene and the lab. A bird is drawn in side view: an egg-shaped body, a head with a cream beak and
+  // a dark eye, a tail wedge, and a leaf-shaped wing that beats. (hx, hy) is the unit heading; "up" is the screen-up direction
+  // perpendicular to it, so a bird is never upside down. addBird adds one bird to a path set P (from birdSet), and paintBirds
+  // paints the whole set in one color: far wing, body with a dark outline, beak, eye, near wing, then a faint motion trail.
+  // beat is the wingbeat phase in radians, and glide = 1 holds the wing out.
+  S.birdSet = function () {
+    return { far: new Path2D(), body: new Path2D(), beak: new Path2D(), eye: new Path2D(), near: new Path2D(), streak: new Path2D() };
+  };
+  S.addBird = function (P, x, y, hx, hy, L, beat, glide, big) {
+    let ux = -hy, uy = hx;
+    if (uy > 0) { ux = -ux; uy = -uy; }
+    const f = glide ? 0.25 : Math.sin(beat), bob = 0.12 * L * f, rot = Math.atan2(hy, hx), TAU = 6.2832;
+    x -= ux * bob;
+    y -= uy * bob;
+    const B = P.body;
+    B.moveTo(x + hx * 0.6 * L, y + hy * 0.6 * L);
+    B.ellipse(x, y, 0.6 * L, 0.36 * L, rot, 0, TAU);                                       // body
+    const cx = x + hx * 0.62 * L + ux * 0.14 * L, cy = y + hy * 0.62 * L + uy * 0.14 * L, hr = 0.3 * L;
+    B.moveTo(cx + hr, cy);
+    B.arc(cx, cy, hr, 0, TAU);                                                              // head
+    B.moveTo(x - hx * 0.45 * L + ux * 0.2 * L, y - hy * 0.45 * L + uy * 0.2 * L);           // tail, which flicks with the beat
+    B.lineTo(x - hx * 1.15 * L + ux * (0.22 + 0.12 * f) * L, y - hy * 1.15 * L + uy * (0.22 + 0.12 * f) * L);
+    B.lineTo(x - hx * 0.45 * L - ux * 0.1 * L, y - hy * 0.45 * L - uy * 0.1 * L);
+    B.closePath();
+    const K = P.beak;
+    K.moveTo(cx + hx * 0.22 * L + ux * 0.1 * L, cy + hy * 0.22 * L + uy * 0.1 * L);
+    K.lineTo(cx + hx * 0.7 * L - ux * 0.02 * L, cy + hy * 0.7 * L - uy * 0.02 * L);
+    K.lineTo(cx + hx * 0.22 * L - ux * 0.12 * L, cy + hy * 0.22 * L - uy * 0.12 * L);
+    K.closePath();
+    if (big) {
+      const er = Math.max(0.6, 0.075 * L), ex0 = cx + hx * 0.1 * L + ux * 0.08 * L, ey0 = cy + hy * 0.1 * L + uy * 0.08 * L;
+      P.eye.moveTo(ex0 + er, ey0);
+      P.eye.arc(ex0, ey0, er, 0, TAU);
+    }
+    const sx = x + hx * 0.05 * L, sy = y + hy * 0.05 * L;
+    for (let w = 0; w < 2; w++) {                                                           // near wing, and a far wing a little behind in phase
+      const ff = w ? (glide ? 0.2 : Math.sin(beat - 0.6)) : f;
+      const gam = 0.3 + 1.1 * ff, wl = (w ? 0.95 : 1.15) * L, dv = -Math.cos(gam), uv = Math.sin(gam);
+      const ex = sx + (hx * dv + ux * uv) * wl, ey = sy + (hy * dv + uy * uv) * wl;
+      const mx = (sx + ex) / 2, my = (sy + ey) / 2, nxp = -(ey - sy), nyp = ex - sx, nl = Math.hypot(nxp, nyp) || 1, wd = 0.42 * wl / nl, sg = uv >= 0 ? 1 : -1;
+      const path = w ? P.far : P.near;
+      path.moveTo(sx, sy);
+      path.quadraticCurveTo(mx + nxp * wd * sg * 0.8, my + nyp * wd * sg * 0.8, ex, ey);
+      path.quadraticCurveTo(mx - nxp * wd * sg * 0.3, my - nyp * wd * sg * 0.3, sx, sy);
+      path.closePath();
+    }
+    P.streak.moveTo(x - hx * 1.2 * L, y - hy * 1.2 * L);
+    P.streak.lineTo(x - hx * 3.4 * L, y - hy * 3.4 * L);
+  };
+  S.paintBirds = function (g, P, color, L, big) {
+    const ink = 'rgba(7,11,25,0.8)';
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.lineWidth = Math.max(0.7, 0.09 * L);
+    g.strokeStyle = ink;
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = color;
+    g.globalAlpha = 0.7;
+    g.fill(P.far);
+    g.globalAlpha = 1;
+    g.stroke(P.far);
+    g.fill(P.body);
+    g.stroke(P.body);
+    g.fillStyle = '#fff1c9';
+    g.fill(P.beak);
+    if (big) { g.fillStyle = '#070b19'; g.fill(P.eye); }
+    g.fillStyle = color;
+    g.fill(P.near);
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.fill(P.near);
+    g.stroke(P.near);
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = 0.16;
+    g.lineWidth = 1.2;
+    g.strokeStyle = color;
+    g.stroke(P.streak);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+  };
   window.Shared = S;
 })();

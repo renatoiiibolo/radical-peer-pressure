@@ -279,97 +279,21 @@
     const jit = reduceMotion ? 0.25 : 1, wob = 0.3 * sc * jit, turn = 0.2 * jit, rate = reduceMotion ? 0.5 : 1;
     const zoom = state.moving ? 1.25 : 1, k = Math.min(1, dt * 7), PX = state.moving ? motion.x : layout.x, PY = state.moving ? motion.y : layout.y;
     for (let i = 0; i < NB; i++) U[i] += (s[i] - U[i]) * k;
-    const cols = [C.pole, '#dfe6ff', C.equa], ink = 'rgba(7,11,25,0.8)', big = L >= 5;
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
+    const cols = [C.pole, '#dfe6ff', C.equa], big = L >= 5;
     for (let b = 0; b < 3; b++) {
-      g.globalCompositeOperation = 'source-over';
-      const far = new Path2D(), body = new Path2D(), beak = new Path2D(), eye = new Path2D(), near = new Path2D(), streak = new Path2D();
+      const set = S.birdSet();
       for (let i = 0; i < NB; i++) {
         if (!shown[i]) continue;
         const u = U[i], bk = u > 0.33 ? 0 : (u < -0.33 ? 2 : 1);
         if (bk !== b) continue;
         const p1 = ph1[i], p2 = ph2[i], p3 = ph3[i];
-        const phi = (1 - u) * 1.5708 + turn * (Math.sin(t * 3.1 + p2) + 0.5 * Math.sin(t * 7.3 + p1)), hx = Math.cos(phi), hy = -Math.sin(phi);
-        // up is the screen-up direction perpendicular to the heading, so a bird is never upside down
-        let ux = -hy, uy = hx;
-        if (uy > 0) { ux = -ux; uy = -uy; }
-        const beat = t * (9 + 3 * Math.sin(p1)) * rate + p3;       // each bird beats at its own rate (6 to 12 rad/s)
-        const glide = Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0;       // now and then a bird glides with its wing held out
-        const f = glide ? 0.25 : Math.sin(beat);                   // +1 top of the upstroke, -1 bottom of the downstroke
-        const bob = 0.12 * L * f;                                  // the body rises as the wings come down
-        const x = fx + PX[i] * sc * zoom + wob * (Math.sin(t * 0.9 + p1) + 0.6 * Math.sin(t * 2.3 + 1.7 * p2) + 0.4 * Math.sin(t * 5.1 + p3)) - ux * bob;
-        const y = fy + PY[i] * sc * zoom + wob * (Math.sin(t * 1.2 + p2) + 0.6 * Math.sin(t * 2.9 + 1.3 * p3) + 0.4 * Math.sin(t * 4.7 + p1)) - uy * bob;
-        const rot = Math.atan2(hy, hx);
-        // body: an egg-shaped ellipse along the heading
-        body.moveTo(x + hx * 0.6 * L, y + hy * 0.6 * L);
-        body.ellipse(x, y, 0.6 * L, 0.36 * L, rot, 0, 6.2832);
-        // head: a circle at the front and a little above the body line
-        const cx = x + hx * 0.62 * L + ux * 0.14 * L, cy = y + hy * 0.62 * L + uy * 0.14 * L, hr = 0.3 * L;
-        body.moveTo(cx + hr, cy);
-        body.arc(cx, cy, hr, 0, 6.2832);
-        // tail: a small wedge that flicks with the beat
-        body.moveTo(x - hx * 0.45 * L + ux * 0.2 * L, y - hy * 0.45 * L + uy * 0.2 * L);
-        body.lineTo(x - hx * 1.15 * L + ux * (0.22 + 0.12 * f) * L, y - hy * 1.15 * L + uy * (0.22 + 0.12 * f) * L);
-        body.lineTo(x - hx * 0.45 * L - ux * 0.1 * L, y - hy * 0.45 * L - uy * 0.1 * L);
-        body.closePath();
-        // beak and eye
-        beak.moveTo(cx + hx * 0.22 * L + ux * 0.1 * L, cy + hy * 0.22 * L + uy * 0.1 * L);
-        beak.lineTo(cx + hx * 0.7 * L - ux * 0.02 * L, cy + hy * 0.7 * L - uy * 0.02 * L);
-        beak.lineTo(cx + hx * 0.22 * L - ux * 0.12 * L, cy + hy * 0.22 * L - uy * 0.12 * L);
-        beak.closePath();
-        if (big) {
-          const er = Math.max(0.6, 0.075 * L), ex0 = cx + hx * 0.1 * L + ux * 0.08 * L, ey0 = cy + hy * 0.1 * L + uy * 0.08 * L;
-          eye.moveTo(ex0 + er, ey0);
-          eye.arc(ex0, ey0, er, 0, 6.2832);
-        }
-        // wings: the near one over the body, the far one peeking out behind it (a little shorter, a little behind in phase)
-        const sx = x + hx * 0.05 * L, sy = y + hy * 0.05 * L + 0.0;
-        for (let w = 0; w < 2; w++) {
-          const ff = w ? (glide ? 0.2 : Math.sin(beat - 0.6)) : f;
-          const gam = 0.3 + 1.1 * ff, wl = (w ? 0.95 : 1.15) * L;
-          const dv = -Math.cos(gam), uv = Math.sin(gam);
-          const ex = sx + (hx * dv + ux * uv) * wl, ey = sy + (hy * dv + uy * uv) * wl;
-          const mx = (sx + ex) / 2, my = (sy + ey) / 2, nxp = -(ey - sy), nyp = ex - sx;   // normal to the wing axis
-          const nl = Math.hypot(nxp, nyp) || 1, wd = 0.42 * wl / nl;                       // leaf width
-          const path = w ? far : near;
-          path.moveTo(sx, sy);
-          path.quadraticCurveTo(mx + nxp * wd * (uv >= 0 ? 1 : -1) * 0.8, my + nyp * wd * (uv >= 0 ? 1 : -1) * 0.8, ex, ey);
-          path.quadraticCurveTo(mx - nxp * wd * (uv >= 0 ? 1 : -1) * 0.3, my - nyp * wd * (uv >= 0 ? 1 : -1) * 0.3, sx, sy);
-          path.closePath();
-        }
-        streak.moveTo(x - hx * 1.2 * L, y - hy * 1.2 * L);
-        streak.lineTo(x - hx * 3.4 * L, y - hy * 3.4 * L);
+        const phi = (1 - u) * 1.5708 + turn * (Math.sin(t * 3.1 + p2) + 0.5 * Math.sin(t * 7.3 + p1));
+        const x = fx + PX[i] * sc * zoom + wob * (Math.sin(t * 0.9 + p1) + 0.6 * Math.sin(t * 2.3 + 1.7 * p2) + 0.4 * Math.sin(t * 5.1 + p3));
+        const y = fy + PY[i] * sc * zoom + wob * (Math.sin(t * 1.2 + p2) + 0.6 * Math.sin(t * 2.9 + 1.3 * p3) + 0.4 * Math.sin(t * 4.7 + p1));
+        S.addBird(set, x, y, Math.cos(phi), -Math.sin(phi), L, t * (9 + 3 * Math.sin(p1)) * rate + p3, Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0, big);
       }
-      const lw = Math.max(0.7, 0.09 * L);
-      g.globalAlpha = 0.95;
-      g.lineWidth = lw;
-      g.strokeStyle = ink;
-      g.fillStyle = cols[b];
-      g.globalAlpha = 0.7;
-      g.fill(far);
-      g.globalAlpha = 1;
-      g.stroke(far);
-      g.fillStyle = cols[b];
-      g.fill(body);
-      g.stroke(body);
-      g.fillStyle = '#fff1c9';
-      g.fill(beak);
-      if (big) { g.fillStyle = '#070b19'; g.fill(eye); }
-      g.fillStyle = cols[b];
-      g.fill(near);
-      g.fillStyle = 'rgba(255,255,255,0.28)';
-      g.fill(near);
-      g.strokeStyle = ink;
-      g.stroke(near);
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = 0.16;
-      g.lineWidth = 1.2;
-      g.strokeStyle = cols[b];
-      g.stroke(streak);
+      S.paintBirds(g, set, cols[b], L, big);
     }
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
   }
 
   // The live speed plot. It has its own canvas inside the stage.
