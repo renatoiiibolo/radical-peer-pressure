@@ -22,6 +22,10 @@
   const motion = P.createMotion(layout.x, layout.y, P.mulberry32(4242));    // moving birds: positions that follow their headings
   let rebuildClock = 0;
   const U = new Float32Array(NB), ph1 = new Float32Array(NB), ph2 = new Float32Array(NB), ph3 = new Float32Array(NB);
+  // Only about 60% of the birds are drawn, so each one can be drawn larger. All 450 take part in the physics and the readouts;
+  // the drawn birds are a fixed, evenly scattered sample (a hash of the index, so the random stream is untouched).
+  const SHOW = 0.62, shown = new Uint8Array(NB);
+  for (let i = 0; i < NB; i++) shown[i] = ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) < SHOW ? 1 : 0;
   let maxX = 1, maxY = 1;
   for (let i = 0; i < NB; i++) {
     ph1[i] = rng() * 6.283;
@@ -124,8 +128,8 @@
     H = s.h;
     R = Math.max(W * 0.9, H * 1.25);
     winRad = Math.atan2(W / 2 + 90, R);
-    sc = Math.min(W * (W < 520 ? 0.33 : 0.25) / maxX, H * 0.18 / maxY);
-    birdL = Math.max(4, Math.min(10, sc * 0.55));
+    sc = Math.min(W * (W < 520 ? 0.36 : 0.31) / maxX, H * 0.225 / maxY);   // a larger flock, so each cartoon bird has room
+    birdL = Math.max(4, Math.min(17, sc * 0.7));
   }
 
   // Drawing the stage
@@ -265,62 +269,103 @@
     g.setLineDash([]);
     g.lineDashOffset = 0;
   }
-  // Each bird is drawn in side view and flies: a tapered body with a head and tail, and two wings that beat up and down.
-  // The beat has an upstroke and a downstroke (the wing sweeps back and folds on the way up), and the body bobs with it.
-  // Every bird has its own wingbeat rate and phase, so the flock never beats in step, and a few birds glide with their wings
-  // held out. Each bird also jitters in position and heading from three sines of different speeds. None of this moves the
-  // underlying Ising lattice. With reduced motion set, the jitter is a quarter as large and the wings beat at half speed.
+  // Each bird is a small cartoon bird in side view: a round body, a head with a cream beak and a dark eye, a tail, and a
+  // leaf-shaped wing that beats up and down. A dark outline keeps neighbors apart in the dense flock. The body bobs with the
+  // wingbeat, and each bird has its own beat rate and phase, so the flock never flaps in step. Now and then a bird glides with
+  // its wing held out. Each bird also jitters in position and heading from three sines of different speeds. None of this
+  // moves the underlying Ising lattice. With reduced motion set, the jitter is a quarter as large and the wings beat at half speed.
   function drawBirds(t, dt) {
-    const g = ctx, s = ising.s, fx = W / 2, fy = H * 0.46 + 4 * Math.sin(t * 0.8), L = birdL * 0.9;
+    const g = ctx, s = ising.s, fx = W / 2, fy = H * 0.46 + 4 * Math.sin(t * 0.8), L = birdL * 1.05;
     const jit = reduceMotion ? 0.25 : 1, wob = 0.3 * sc * jit, turn = 0.2 * jit, rate = reduceMotion ? 0.5 : 1;
     const zoom = state.moving ? 1.25 : 1, k = Math.min(1, dt * 7), PX = state.moving ? motion.x : layout.x, PY = state.moving ? motion.y : layout.y;
     for (let i = 0; i < NB; i++) U[i] += (s[i] - U[i]) * k;
-    const cols = [C.pole, '#dfe6ff', C.equa];
+    const cols = [C.pole, '#dfe6ff', C.equa], ink = 'rgba(7,11,25,0.8)', big = L >= 5;
     g.lineCap = 'round';
     g.lineJoin = 'round';
     for (let b = 0; b < 3; b++) {
       g.globalCompositeOperation = 'source-over';
-      const wings = new Path2D(), body = new Path2D(), streak = new Path2D();
+      const far = new Path2D(), body = new Path2D(), beak = new Path2D(), eye = new Path2D(), near = new Path2D(), streak = new Path2D();
       for (let i = 0; i < NB; i++) {
+        if (!shown[i]) continue;
         const u = U[i], bk = u > 0.33 ? 0 : (u < -0.33 ? 2 : 1);
         if (bk !== b) continue;
         const p1 = ph1[i], p2 = ph2[i], p3 = ph3[i];
         const phi = (1 - u) * 1.5708 + turn * (Math.sin(t * 3.1 + p2) + 0.5 * Math.sin(t * 7.3 + p1)), hx = Math.cos(phi), hy = -Math.sin(phi);
-        // up is the screen-up direction perpendicular to the heading, so every bird is seen from the side
+        // up is the screen-up direction perpendicular to the heading, so a bird is never upside down
         let ux = -hy, uy = hx;
         if (uy > 0) { ux = -ux; uy = -uy; }
         const beat = t * (9 + 3 * Math.sin(p1)) * rate + p3;       // each bird beats at its own rate (6 to 12 rad/s)
-        const glide = Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0;       // now and then a bird glides with wings held out
+        const glide = Math.sin(t * 0.35 + p2) > 0.8 ? 1 : 0;       // now and then a bird glides with its wing held out
         const f = glide ? 0.25 : Math.sin(beat);                   // +1 top of the upstroke, -1 bottom of the downstroke
         const bob = 0.12 * L * f;                                  // the body rises as the wings come down
         const x = fx + PX[i] * sc * zoom + wob * (Math.sin(t * 0.9 + p1) + 0.6 * Math.sin(t * 2.3 + 1.7 * p2) + 0.4 * Math.sin(t * 5.1 + p3)) - ux * bob;
         const y = fy + PY[i] * sc * zoom + wob * (Math.sin(t * 1.2 + p2) + 0.6 * Math.sin(t * 2.9 + 1.3 * p3) + 0.4 * Math.sin(t * 4.7 + p1)) - uy * bob;
-        const sx = x + hx * 0.15 * L, sy = y + hy * 0.15 * L;     // shoulder, where the wings attach
-        // two wings (near and far), the far one a little shorter and behind in phase so the pair reads as two
-        for (let w = 0; w < 2; w++) {
-          const ff = w ? (glide ? 0.2 : Math.sin(beat - 0.5)) : f;
-          const gam = 0.3 + 1.1 * ff, wl = (w ? 0.8 : 0.95) * L;    // wing angle from straight back, and wing length
-          const dv = -Math.cos(gam), uv = Math.sin(gam);            // tip direction: backward and up (negative uv is below the body)
-          const ex = sx + (hx * dv + ux * uv) * wl, ey = sy + (hy * dv + uy * uv) * wl;
-          const bow = 0.2 * wl;                                      // the wing arches upward
-          wings.moveTo(sx, sy);
-          wings.quadraticCurveTo((sx + ex) / 2 + (ux * 0.8 + hx * 0.2) * bow, (sy + ey) / 2 + (uy * 0.8 + hy * 0.2) * bow, ex, ey);
+        const rot = Math.atan2(hy, hx);
+        // body: an egg-shaped ellipse along the heading
+        body.moveTo(x + hx * 0.6 * L, y + hy * 0.6 * L);
+        body.ellipse(x, y, 0.6 * L, 0.36 * L, rot, 0, 6.2832);
+        // head: a circle at the front and a little above the body line
+        const cx = x + hx * 0.62 * L + ux * 0.14 * L, cy = y + hy * 0.62 * L + uy * 0.14 * L, hr = 0.3 * L;
+        body.moveTo(cx + hr, cy);
+        body.arc(cx, cy, hr, 0, 6.2832);
+        // tail: a small wedge that flicks with the beat
+        body.moveTo(x - hx * 0.45 * L + ux * 0.2 * L, y - hy * 0.45 * L + uy * 0.2 * L);
+        body.lineTo(x - hx * 1.15 * L + ux * (0.22 + 0.12 * f) * L, y - hy * 1.15 * L + uy * (0.22 + 0.12 * f) * L);
+        body.lineTo(x - hx * 0.45 * L - ux * 0.1 * L, y - hy * 0.45 * L - uy * 0.1 * L);
+        body.closePath();
+        // beak and eye
+        beak.moveTo(cx + hx * 0.22 * L + ux * 0.1 * L, cy + hy * 0.22 * L + uy * 0.1 * L);
+        beak.lineTo(cx + hx * 0.7 * L - ux * 0.02 * L, cy + hy * 0.7 * L - uy * 0.02 * L);
+        beak.lineTo(cx + hx * 0.22 * L - ux * 0.12 * L, cy + hy * 0.22 * L - uy * 0.12 * L);
+        beak.closePath();
+        if (big) {
+          const er = Math.max(0.6, 0.075 * L), ex0 = cx + hx * 0.1 * L + ux * 0.08 * L, ey0 = cy + hy * 0.1 * L + uy * 0.08 * L;
+          eye.moveTo(ex0 + er, ey0);
+          eye.arc(ex0, ey0, er, 0, 6.2832);
         }
-        body.moveTo(x + hx * 0.9 * L, y + hy * 0.9 * L);                        // head
-        body.lineTo(x - hx * 0.5 * L, y - hy * 0.5 * L);                        // tail root
-        body.lineTo(x - hx * 0.85 * L + ux * 0.1 * L * f, y - hy * 0.85 * L + uy * 0.1 * L * f);   // tail tip, flicks with the beat
-        streak.moveTo(x - hx * 1.0 * L, y - hy * 1.0 * L);
-        streak.lineTo(x - hx * 3.2 * L, y - hy * 3.2 * L);
+        // wings: the near one over the body, the far one peeking out behind it (a little shorter, a little behind in phase)
+        const sx = x + hx * 0.05 * L, sy = y + hy * 0.05 * L + 0.0;
+        for (let w = 0; w < 2; w++) {
+          const ff = w ? (glide ? 0.2 : Math.sin(beat - 0.6)) : f;
+          const gam = 0.3 + 1.1 * ff, wl = (w ? 0.95 : 1.15) * L;
+          const dv = -Math.cos(gam), uv = Math.sin(gam);
+          const ex = sx + (hx * dv + ux * uv) * wl, ey = sy + (hy * dv + uy * uv) * wl;
+          const mx = (sx + ex) / 2, my = (sy + ey) / 2, nxp = -(ey - sy), nyp = ex - sx;   // normal to the wing axis
+          const nl = Math.hypot(nxp, nyp) || 1, wd = 0.42 * wl / nl;                       // leaf width
+          const path = w ? far : near;
+          path.moveTo(sx, sy);
+          path.quadraticCurveTo(mx + nxp * wd * (uv >= 0 ? 1 : -1) * 0.8, my + nyp * wd * (uv >= 0 ? 1 : -1) * 0.8, ex, ey);
+          path.quadraticCurveTo(mx - nxp * wd * (uv >= 0 ? 1 : -1) * 0.3, my - nyp * wd * (uv >= 0 ? 1 : -1) * 0.3, sx, sy);
+          path.closePath();
+        }
+        streak.moveTo(x - hx * 1.2 * L, y - hy * 1.2 * L);
+        streak.lineTo(x - hx * 3.4 * L, y - hy * 3.4 * L);
       }
-      g.strokeStyle = cols[b];
+      const lw = Math.max(0.7, 0.09 * L);
       g.globalAlpha = 0.95;
-      g.lineWidth = Math.max(1, 0.2 * L);
-      g.stroke(wings);
-      g.lineWidth = Math.max(1.5, 0.34 * L);
+      g.lineWidth = lw;
+      g.strokeStyle = ink;
+      g.fillStyle = cols[b];
+      g.globalAlpha = 0.7;
+      g.fill(far);
+      g.globalAlpha = 1;
+      g.stroke(far);
+      g.fillStyle = cols[b];
+      g.fill(body);
       g.stroke(body);
+      g.fillStyle = '#fff1c9';
+      g.fill(beak);
+      if (big) { g.fillStyle = '#070b19'; g.fill(eye); }
+      g.fillStyle = cols[b];
+      g.fill(near);
+      g.fillStyle = 'rgba(255,255,255,0.28)';
+      g.fill(near);
+      g.strokeStyle = ink;
+      g.stroke(near);
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = 0.16;
       g.lineWidth = 1.2;
+      g.strokeStyle = cols[b];
       g.stroke(streak);
     }
     g.globalCompositeOperation = 'source-over';
